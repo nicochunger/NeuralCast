@@ -311,6 +311,15 @@ AzuraCast's media directories are the only MP3 copies. Do not replace the `songs
 
 After a runtime code change, restart `neuralcast-admin-api` when applicable and verify `/healthz`. Cron-launched host/schedule commands load new code on their next invocation. See `deployment/INSTRUCTIONS.md` for the current service and cron layout.
 
+### Companion Web App (`neuralcast.fm`)
+
+The public Next.js frontend lives on this VPS at `/root/projects/neuralcast-web` (`master` branch) and is served directly from this host:
+
+- Runtime service: `neuralcast-web.service` (`/etc/systemd/system/neuralcast-web.service`), binding Next.js production server to `127.0.0.1:3000` with `NODE_OPTIONS=--max-old-space-size=256` and `MemoryMax=384M`.
+- Secrets: Git-ignored `/root/projects/neuralcast-web/.env.local` (`chmod 600`), including `NEXTAUTH_URL=https://neuralcast.fm` and `HOST_ADMIN_BASE_URL=https://neuralcast.duckdns.org/admin-http` (keep the public URL so listener audio and RSS links resolve externally).
+- Public ingress: Cloudflare DNS and the `cloudflared` systemd service (`neuralcast-vps` tunnel) route `https://neuralcast.fm` and `https://www.neuralcast.fm` to `http://127.0.0.1:3000`.
+- Deploy workflow: from `/root/projects/neuralcast-web`, run `npm run typecheck && npm run build`, restart `neuralcast-web.service`, verify `http://127.0.0.1:3000/` and `https://neuralcast.fm/`, and commit/push to `origin/master`.
+
 ## Environment and External Tools
 
 Keep secrets out of Git. Relevant variables include:
