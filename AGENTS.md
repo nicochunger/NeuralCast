@@ -318,6 +318,7 @@ The public Next.js frontend lives on this VPS at `/root/projects/neuralcast-web`
 - Runtime service: `neuralcast-web.service` (`/etc/systemd/system/neuralcast-web.service`), binding Next.js production server to `127.0.0.1:3000` with `NODE_OPTIONS=--max-old-space-size=256` and `MemoryMax=384M`.
 - Secrets: Git-ignored `/root/projects/neuralcast-web/.env.local` (`chmod 600`), including `NEXTAUTH_URL=https://neuralcast.fm` and `HOST_ADMIN_BASE_URL=https://neuralcast.duckdns.org/admin-http` (keep the public URL so listener audio and RSS links resolve externally).
 - Public ingress: Cloudflare DNS and the `cloudflared` systemd service (`neuralcast-vps` tunnel) route `https://neuralcast.fm` and `https://www.neuralcast.fm` to `http://127.0.0.1:3000`.
+- UI styling: Never add colored accent bars, stripes, or thick edge indicators on the left or top edge of cards, nav items, list rows, banners, or notices (`border-left`, `border-top`, `border-inline-start`, `border-block-start`, one-sided `box-shadow: inset`, or pseudo-element strips). Use uniform `1px` all-around borders and subtle tints instead.
 - Deploy workflow: from `/root/projects/neuralcast-web`, run `npm run typecheck && npm run build`, restart `neuralcast-web.service`, verify `http://127.0.0.1:3000/` and `https://neuralcast.fm/`, and commit/push to `origin/master`.
 
 ## Environment and External Tools
