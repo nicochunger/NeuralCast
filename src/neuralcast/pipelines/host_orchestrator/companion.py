@@ -11,6 +11,8 @@ from dataclasses import asdict
 from typing import Any
 from urllib.parse import urlsplit
 
+from neuralcast.config import ASSETS_ROOT
+
 from .models import (
     Archetype,
     GeneratedSegmentMetadata,
@@ -20,6 +22,8 @@ from .models import (
 )
 from .speech import validate_speech_transcript
 from .utils import station_state_paths
+
+SNIPPETS_ROOT = ASSETS_ROOT / "stories" / "snippets"
 
 MUSIC_ARCHETYPES = {
     Archetype.SHORT_STORY,
@@ -197,6 +201,48 @@ def _read_records(path: pathlib.Path) -> list[dict[str, Any]]:
     return valid
 
 
+def _relative_snippet_path(
+    channel: str,
+    audio_path: pathlib.Path | str | None,
+    *,
+    snippets_root: pathlib.Path | None = None,
+) -> str | None:
+    if not audio_path:
+        return None
+    root = (snippets_root or SNIPPETS_ROOT).resolve()
+    channel_root = (root / channel).resolve()
+    try:
+        resolved = pathlib.Path(audio_path).resolve()
+        resolved.relative_to(channel_root)
+        rel = resolved.relative_to(root)
+    except (OSError, ValueError):
+        return None
+    if resolved.suffix.lower() != ".mp3":
+        return None
+    return rel.as_posix()
+
+
+def _resolve_record_audio(
+    channel: str,
+    record: dict[str, Any],
+    *,
+    snippets_root: pathlib.Path | None = None,
+) -> pathlib.Path | None:
+    rel = record.get("audio_rel_path")
+    if not isinstance(rel, str) or not rel.strip():
+        return None
+    root = (snippets_root or SNIPPETS_ROOT).resolve()
+    channel_root = (root / channel).resolve()
+    try:
+        candidate = (root / rel).resolve()
+        candidate.relative_to(channel_root)
+    except (OSError, ValueError):
+        return None
+    if candidate.suffix.lower() != ".mp3" or not candidate.is_file():
+        return None
+    return candidate
+
+
 def publish_companion(
     channel: str,
     *,
@@ -207,7 +253,9 @@ def publish_companion(
     expected_start: float,
     duration: float,
     now: float,
+    audio_path: pathlib.Path | str | None = None,
     path: pathlib.Path | None = None,
+    snippets_root: pathlib.Path | None = None,
 ) -> None:
     """Caller holds the channel lock; only call after successful insertion."""
     if archetype not in CARD_ARCHETYPES or not content:
@@ -223,18 +271,22 @@ def publish_companion(
         for r in _read_records(path)
         if r["expected_start"] >= now - RETENTION_SECONDS and r["id"] != media_id
     ]
-    records.append(
-        {
-            "id": media_id,
-            "channel": channel,
-            "archetype": archetype.value,
-            "expected_start": expected_start,
-            "expected_end": expected_start + max(0, duration),
-            "expires_at": expected_start + max(0, duration) + VISIBLE_SECONDS,
-            "content": content,
-            "transcript": plain_text,
-        }
+    record: dict[str, Any] = {
+        "id": media_id,
+        "channel": channel,
+        "archetype": archetype.value,
+        "expected_start": expected_start,
+        "expected_end": expected_start + max(0, duration),
+        "expires_at": expected_start + max(0, duration) + VISIBLE_SECONDS,
+        "content": content,
+        "transcript": plain_text,
+    }
+    rel_audio = _relative_snippet_path(
+        channel, audio_path, snippets_root=snippets_root
     )
+    if rel_audio:
+        record["audio_rel_path"] = rel_audio
+    records.append(record)
     records.sort(key=lambda r: r["expected_start"])
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, name = tempfile.mkstemp(dir=path.parent, prefix=f".{path.name}.")
@@ -251,7 +303,11 @@ def publish_companion(
 
 
 def current_companion(
-    channel: str, now: float, *, path: pathlib.Path | None = None
+    channel: str,
+    now: float,
+    *,
+    path: pathlib.Path | None = None,
+    snippets_root: pathlib.Path | None = None,
 ) -> dict[str, Any] | None:
     records = [
         r
@@ -261,4 +317,30 @@ def current_companion(
     if not records:
         return None
     latest = max(records, key=lambda r: r["expected_start"])
-    return latest if now < latest["expires_at"] else None
+    if now >= latest["expires_at"]:
+        return None
+    audio = _resolve_record_audio(channel, latest, snippets_root=snippets_root)
+    payload = {key: value for key, value in latest.items() if key != "audio_rel_path"}
+    payload["audio_available"] = audio is not None
+    return payload
+
+
+def resolve_companion_audio(
+    channel: str,
+    media_id: str,
+    now: float,
+    *,
+    path: pathlib.Path | None = None,
+    snippets_root: pathlib.Path | None = None,
+) -> pathlib.Path | None:
+    """Resolve the replayable MP3 for one currently active companion card."""
+    for record in reversed(_read_records(path or companion_path(channel))):
+        if (
+            record.get("channel") == channel
+            and record.get("id") == media_id
+            and record["expected_start"] <= now < record["expires_at"]
+        ):
+            return _resolve_record_audio(
+                channel, record, snippets_root=snippets_root
+            )
+    return None

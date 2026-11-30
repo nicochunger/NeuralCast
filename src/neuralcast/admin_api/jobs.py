@@ -45,12 +45,16 @@ JOB_OPERATION_SCHEDULE_GENERATOR = "schedule_generator"
 JOB_OPERATION_DISCOVERY_GENERATE = "discovery_generate"
 JOB_OPERATION_DISCOVERY_PROCESS = "discovery_process"
 JOB_OPERATION_EPISODE = "episode_workspace"
+JOB_OPERATION_SYNC_PLAYLISTS = "sync_playlists"
+JOB_OPERATION_UPDATE_NEW_RELEASES = "update_new_releases"
 SUPPORTED_JOB_OPERATIONS = (
     JOB_OPERATION_EPISODE,
     JOB_OPERATION_FORCE_ARCHETYPE,
     JOB_OPERATION_SCHEDULE_GENERATOR,
     JOB_OPERATION_DISCOVERY_GENERATE,
     JOB_OPERATION_DISCOVERY_PROCESS,
+    JOB_OPERATION_SYNC_PLAYLISTS,
+    JOB_OPERATION_UPDATE_NEW_RELEASES,
 )
 DEFAULT_ADMIN_HTTP_HOST = "127.0.0.1"
 DEFAULT_ADMIN_HTTP_PORT = 8787
@@ -361,6 +365,38 @@ def build_job_command(
             project_root=project_root,
         )
 
+    if job.operation in {
+        JOB_OPERATION_SYNC_PLAYLISTS,
+        JOB_OPERATION_UPDATE_NEW_RELEASES,
+    }:
+        if job.station not in SUPPORTED_STATIONS:
+            raise ValueError(f"Unsupported station '{job.station}'.")
+        python = project_root / ".venv" / "bin" / "python"
+        if job.operation == JOB_OPERATION_SYNC_PLAYLISTS:
+            argv = [
+                str(python if python.exists() else Path(sys.executable)),
+                "-m",
+                "neuralcast.cli.sync_playlists",
+                "--station",
+                job.station,
+            ]
+        else:
+            argv = [
+                str(python if python.exists() else Path(sys.executable)),
+                "-m",
+                "neuralcast.cli.update_new_releases",
+                "-s",
+                job.station,
+            ]
+        if job.dry_run:
+            argv.append("--dry-run")
+        env = os.environ.copy()
+        env["PYTHONUNBUFFERED"] = "1"
+        env["PYTHONPATH"] = str(project_root / "src") + (
+            ":" + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
+        )
+        return argv, env, project_root
+
     raise RuntimeError(
         f"Admin job '{job.job_id}' has unsupported operation '{job.operation}'."
     )
@@ -532,6 +568,14 @@ class JobManager:
                     "dry_run_supported": True,
                     "track_focus_supported": True,
                 },
+                JOB_OPERATION_SYNC_PLAYLISTS: {
+                    "dry_run_supported": True,
+                    "track_focus_supported": False,
+                },
+                JOB_OPERATION_UPDATE_NEW_RELEASES: {
+                    "dry_run_supported": True,
+                    "track_focus_supported": False,
+                },
                 JOB_OPERATION_SCHEDULE_GENERATOR: {
                     "dry_run_supported": True,
                     "track_focus_supported": False,
@@ -640,6 +684,65 @@ class JobManager:
             dry_run=False,
             episode_options={"request_id": request_id},
         )
+
+    def enqueue_sync_playlists(self, *, station: str, dry_run: bool = True) -> JobRecord:
+        """Create and launch a background playlist synchronization job."""
+        if station not in SUPPORTED_STATIONS:
+            raise ValueError(f"Unsupported station '{station}'.")
+        return self._enqueue_job(
+            operation=JOB_OPERATION_SYNC_PLAYLISTS,
+            station=station,
+            label="sync-playlists",
+            archetype=None,
+            track_focus=None,
+            dry_run=bool(dry_run),
+        )
+
+    def enqueue_update_new_releases(
+        self, *, station: str, dry_run: bool = True
+    ) -> JobRecord:
+        """Create and launch a background New Releases discovery job."""
+        if station not in SUPPORTED_STATIONS:
+            raise ValueError(f"Unsupported station '{station}'.")
+        return self._enqueue_job(
+            operation=JOB_OPERATION_UPDATE_NEW_RELEASES,
+            station=station,
+            label="new-releases",
+            archetype=None,
+            track_focus=None,
+            dry_run=bool(dry_run),
+        )
+
+    def latest_library_job(self, station: str) -> dict[str, object] | None:
+        """Return the latest library sync or new-releases job for one station."""
+        matching = []
+        for path in self.jobs_dir.glob("*.json"):
+            try:
+                job = load_job_record(path)
+            except (OSError, ValueError, KeyError):
+                continue
+            if job.station == station and job.operation in {
+                JOB_OPERATION_SYNC_PLAYLISTS,
+                JOB_OPERATION_UPDATE_NEW_RELEASES,
+            }:
+                matching.append(job)
+        if not matching:
+            return None
+        latest = max(matching, key=lambda item: (item.accepted_at, item.job_id))
+        return self.job_status_payload(latest.job_id)
+
+    def recent_jobs(self, *, limit: int = 20) -> list[JobRecord]:
+        """Return recent persisted admin jobs ordered newest first."""
+        records: list[JobRecord] = []
+        for path in self.jobs_dir.glob("*.json"):
+            try:
+                job = load_job_record(path)
+            except (OSError, ValueError, KeyError):
+                continue
+            refreshed = self._refresh_job(job)
+            records.append(refreshed or job)
+        records.sort(key=lambda item: (item.accepted_at, item.job_id), reverse=True)
+        return records[: max(1, limit)]
 
     def latest_episode_job(self, station: str) -> dict[str, object] | None:
         matching = [load_job_record(p) for p in self.jobs_dir.glob("*.json")]

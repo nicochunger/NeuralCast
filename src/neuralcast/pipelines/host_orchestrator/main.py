@@ -705,6 +705,7 @@ def _publish_segment(
             expected_start=expected_start,
             duration=story_duration or 0,
             now=success_ts,
+            audio_path=assets.audio_path,
         )
     except Exception:  # noqa: BLE001
         LOGGER.warning("[companion] Could not persist listener card", exc_info=True)

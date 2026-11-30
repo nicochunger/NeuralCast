@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import datetime as dt
 import hmac
 import json
 import os
+import pathlib
 import time
-from collections.abc import Callable
+from collections.abc import AsyncIterator, Callable
 from typing import Any
 
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, StreamingResponse
 
 from fastapi import (
     Depends,
@@ -40,7 +42,10 @@ from neuralcast.pipelines.host_orchestrator.channels import (
     get_channel_registry,
     host_channel_keys,
 )
-from neuralcast.pipelines.host_orchestrator.companion import current_companion
+from neuralcast.pipelines.host_orchestrator.companion import (
+    current_companion,
+    resolve_companion_audio,
+)
 from neuralcast.pipelines.host_orchestrator.models import (
     Archetype,
     supports_track_focus,
@@ -61,6 +66,9 @@ from .jobs import (
 from .favorites import FavoriteStore
 from .discovery import discovery_router
 from .episodes import episodes_router
+from .health import health_router
+from .host_policy import host_policy_router
+from .library import library_router
 from neuralcast.pipelines.episode_producer.workspace import Workspace
 from .atlas import atlas_router
 from .podcasts import podcast_router
@@ -410,6 +418,9 @@ def create_app(
     schedule_presentation_loader=load_schedule_presentation,
     favorite_store: FavoriteStore | None = None,
     companion_loader: Callable[[str, float], dict[str, Any] | None] = current_companion,
+    companion_audio_resolver: Callable[
+        [str, str, float], pathlib.Path | None
+    ] = resolve_companion_audio,
     discovery_factory: Callable[[str], DiscoveryService] = DiscoveryService,
     episodes_factory: Callable[[str], Workspace] = Workspace,
 ) -> FastAPI:
@@ -422,10 +433,14 @@ def create_app(
     app.state.favorite_store = favorite_store or FavoriteStore()
 
     app.state.companion_loader = companion_loader
+    app.state.companion_audio_resolver = companion_audio_resolver
     app.state.episodes_factory = episodes_factory
     app.include_router(episodes_router(require_admin_token))
     app.state.discovery_factory = discovery_factory
     app.include_router(discovery_router(require_admin_token))
+    app.include_router(host_policy_router(require_admin_token))
+    app.include_router(library_router(require_admin_token))
+    app.include_router(health_router(require_admin_token))
     app.include_router(podcast_router())
     app.include_router(atlas_router())
 
@@ -515,6 +530,29 @@ def create_app(
                 ) from exc
         episode = find_episode_companion(channel, observations, now)
         return {"card": choose_companion(ordinary, episode)}
+
+    @app.api_route(
+        "/admin/host-channels/{channel}/companion/{media_id}/audio",
+        methods=["GET", "HEAD"],
+        dependencies=[Depends(require_admin_token)],
+    )
+    def host_companion_audio(channel: str, media_id: str) -> FileResponse:
+        if channel not in get_channel_registry().channels:
+            raise HTTPException(status_code=404, detail="Unknown host channel.")
+        audio_path = app.state.companion_audio_resolver(channel, media_id, time.time())
+        if audio_path is None:
+            raise HTTPException(
+                status_code=404, detail="No replayable host audio available."
+            )
+        return FileResponse(
+            audio_path,
+            media_type="audio/mpeg",
+            headers={
+                "Cache-Control": "private, max-age=300",
+                "Content-Disposition": "inline",
+                "X-Content-Type-Options": "nosniff",
+            },
+        )
 
     @app.get(
         "/admin/host-channels/{channel}/episodes/{media_id}/art/{chapter_id}",
@@ -775,6 +813,67 @@ def create_app(
                 detail=str(exc),
             ) from exc
         return JobStatusResponse(**payload)
+
+    @app.get(
+        "/admin/jobs/{job_id}/stream",
+        dependencies=[Depends(require_admin_token)],
+    )
+    async def stream_job(
+        job_id: str,
+        request: Request,
+        manager: JobManager = Depends(get_job_manager),
+    ) -> StreamingResponse:
+        try:
+            initial = manager.job_status_payload(job_id)
+        except JobNotFoundError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail=str(exc),
+            ) from exc
+
+        async def event_stream() -> AsyncIterator[str]:
+            last_signature: str | None = None
+            last_heartbeat = time.monotonic()
+            current_payload: dict[str, Any] = initial
+
+            while True:
+                serialized = json.dumps(
+                    JobStatusResponse(**current_payload).model_dump(),
+                    ensure_ascii=False,
+                )
+                if serialized != last_signature:
+                    yield f"event: status\ndata: {serialized}\n\n"
+                    last_signature = serialized
+                    last_heartbeat = time.monotonic()
+
+                if str(current_payload.get("status", "")).lower() in {
+                    "succeeded",
+                    "failed",
+                }:
+                    return
+
+                if await request.is_disconnected():
+                    return
+
+                await asyncio.sleep(0.5)
+                if time.monotonic() - last_heartbeat >= 15.0:
+                    yield ": heartbeat\n\n"
+                    last_heartbeat = time.monotonic()
+
+                try:
+                    current_payload = manager.job_status_payload(job_id)
+                except JobNotFoundError:
+                    return
+
+        return StreamingResponse(
+            event_stream(),
+            media_type="text/event-stream",
+            headers={
+                "Cache-Control": "no-cache",
+                "Connection": "keep-alive",
+                "X-Accel-Buffering": "no",
+            },
+        )
 
     return app
 
