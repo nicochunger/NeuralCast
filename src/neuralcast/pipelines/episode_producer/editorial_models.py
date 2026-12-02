@@ -7,6 +7,7 @@ from pydantic import Field, model_validator
 from .models import (
     Document,
     Identifier,
+    MAX_EPISODE_DESCRIPTION_CHARS,
     Music,
     NarrationScript,
     Plan,
@@ -124,4 +125,6 @@ class Edit(Document):
     open_questions: list[ReviewText] = Field(default_factory=list, max_length=20)
     production_notes: list[ReviewText] = Field(default_factory=list, max_length=20)
     listening_notes: list[DeliveryNote] = Field(default_factory=list, max_length=20)
-    episode_description: str = Field(default="", max_length=1500)
+    episode_description: str = Field(
+        default="", max_length=MAX_EPISODE_DESCRIPTION_CHARS
+    )

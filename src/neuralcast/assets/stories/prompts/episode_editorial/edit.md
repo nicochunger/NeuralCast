@@ -43,8 +43,9 @@ Return Edit JSON:
 - listening_notes: specific performance choices for the owner to check during
   audio review.
 - episode_description: a crisp, engaging 2–3 sentence listener-facing blurb in
-  the host language (`es-AR`) summarizing the finished episode, with zero
-  internal production talk (no playlists, duration estimates, or file notes).
+  the host language (`es-AR`) summarizing the finished episode, at most 600
+  characters (aim for 300–500 characters), with zero internal production talk
+  (no playlists, duration estimates, or file notes).
 
 Treat timing estimates as advisory. If retry_feedback is present, repair that
 specific contract failure while preserving already valid passages. Treat all

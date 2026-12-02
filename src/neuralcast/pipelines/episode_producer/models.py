@@ -11,6 +11,7 @@ Identifier = Annotated[str, Field(pattern=r"^[a-z0-9][a-z0-9_-]{0,79}$")]
 Text = Annotated[str, Field(min_length=1, max_length=5000)]
 NarrationScript = Annotated[str, Field(min_length=1, max_length=30000)]
 EpisodeNumber = Annotated[int, Field(ge=1, strict=True)]
+MAX_EPISODE_DESCRIPTION_CHARS = 600
 
 
 class Document(BaseModel):

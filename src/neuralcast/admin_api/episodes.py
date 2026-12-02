@@ -6,7 +6,11 @@ from typing import Annotated, Callable, Literal
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from pydantic import Field
-from neuralcast.pipelines.episode_producer.models import Document, Identifier
+from neuralcast.pipelines.episode_producer.models import (
+    Document,
+    Identifier,
+    MAX_EPISODE_DESCRIPTION_CHARS,
+)
 from neuralcast.pipelines.episode_producer.workspace import Workspace, ConflictError
 from neuralcast.pipelines.episode_producer.workspace_models import Feedback
 from .jobs import JobConflictError
@@ -28,7 +32,7 @@ class Action(Document):
     topic: str = Field(default="", max_length=5000)
     target_minutes: int = Field(default=45, ge=10, le=120, strict=True)
     render_hash: str | None = Field(default=None, pattern=r"^[a-f0-9]{64}$")
-    description: str = Field(default="", max_length=5000)
+    description: str = Field(default="", max_length=MAX_EPISODE_DESCRIPTION_CHARS)
 
 
 class Schedule(Document):

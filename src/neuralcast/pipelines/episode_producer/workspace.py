@@ -16,7 +16,7 @@ from neuralcast.services import editorial_agy as agy
 from . import editorial
 from .editorial_models import EditorialBrief
 from .workspace_models import Topics, TopicSelection, Concept, Feedback
-from .models import Proposal, Plan, Identifier
+from .models import Proposal, Plan, Identifier, MAX_EPISODE_DESCRIPTION_CHARS
 from .storage import Project, read_json, write_json, digest, file_hash
 from .library import resolve_recording
 from .rendering import audio_duration, HOST_LEAD_IN_SECONDS
@@ -423,6 +423,13 @@ class Workspace:
                 ):
                     raise ValueError(
                         "Publication must approve the current reviewed audio"
+                    )
+                if (
+                    action == "publish"
+                    and len(description.strip()) > MAX_EPISODE_DESCRIPTION_CHARS
+                ):
+                    raise ValueError(
+                        f"Episode description must be at most {MAX_EPISODE_DESCRIPTION_CHARS} characters"
                     )
             request_id = uuid.uuid4().hex
             request = {

@@ -12,7 +12,7 @@ from neuralcast.config import ALLOWED_STATION_SLUGS, RUNTIME_ROOT, station_dir_f
 from neuralcast.pipelines.host_orchestrator.channels import get_channel_registry
 from pydantic import TypeAdapter
 
-from .models import EpisodeNumber
+from .models import EpisodeNumber, MAX_EPISODE_DESCRIPTION_CHARS
 from .storage import Project, file_hash, identifier, read_json, write_json
 
 CHAPTER_FIELDS = {
@@ -29,6 +29,20 @@ CHAPTER_FIELDS = {
     "key_points",
     "transcript",
     "sources",
+}
+
+LIST_CHAPTER_FIELDS = {
+    "kind",
+    "id",
+    "start",
+    "end",
+    "title",
+    "artist",
+    "album",
+    "year",
+    "rationale",
+    "summary",
+    "key_points",
 }
 
 
@@ -128,6 +142,11 @@ def public_episode(value: dict[str, Any], *, detail: bool = True) -> dict[str, A
             for chapter in value["chapters"]
             if chapter["kind"] == "commentary"
         )
+    else:
+        result["chapters"] = [
+            {k: v for k, v in chapter.items() if k in LIST_CHAPTER_FIELDS}
+            for chapter in value["chapters"]
+        ]
     return result
 
 
@@ -232,6 +251,16 @@ def publish(
         if editorial_path.exists()
         else ""
     )
+    resolved_description = (
+        description.strip()
+        if description and description.strip()
+        else editorial_description or str(receipt["summary"]).strip()
+    )
+    if len(resolved_description) > MAX_EPISODE_DESCRIPTION_CHARS:
+        raise ValueError(
+            f"Episode description must be at most {MAX_EPISODE_DESCRIPTION_CHARS} characters "
+            f"(got {len(resolved_description)})"
+        )
     value = {
         "version": 1,
         "id": project.id,
@@ -239,11 +268,7 @@ def publish(
         "channel": receipt["channel"],
         "language": channel.locale.tag,
         "title": receipt["title"],
-        "description": (
-            description.strip()
-            if description and description.strip()
-            else editorial_description or receipt["summary"]
-        ),
+        "description": resolved_description,
         "published_at": dt.datetime.now(dt.timezone.utc).isoformat(),
         "duration": duration,
         "revision": revision,

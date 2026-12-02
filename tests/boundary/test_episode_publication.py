@@ -231,6 +231,31 @@ def test_public_http_audio_supports_head_range_and_artwork_without_admin_token(e
         assert client.get("/admin/options").status_code in (401, 503)
 
 
+def test_list_episodes_includes_lightweight_searchable_chapters(episode):
+    project, receipt, _, _ = episode
+    publication.publish(project, receipt["render_hash"])
+    listed = publication.list_episodes("neuralforge")
+    assert len(listed) == 1
+    item = listed[0]
+    assert "transcript" not in item
+    assert "chapters" in item
+    assert len(item["chapters"]) == 2
+    intro, song = item["chapters"]
+    assert intro["kind"] == "commentary"
+    assert intro["title"] == "Introduction"
+    assert intro["summary"] == "Welcome"
+    assert "transcript" not in intro
+    assert "sources" not in intro
+    assert "art_url" not in intro
+    assert "path" not in intro
+    assert "sha256" not in intro
+    assert song["kind"] == "music"
+    assert song["title"] == "Song"
+    assert song["artist"] == "Artist"
+    assert "art_url" not in song
+    assert "path" not in song
+
+
 @pytest.fixture
 def podcast_assets(tmp_path, monkeypatch):
     assets = tmp_path / "podcasts"
@@ -519,3 +544,39 @@ def test_show_covers_are_public_square_and_match_feed(episode, podcast_assets):
                 len(response.content)
             )
         assert client.get("/public/podcasts/unknown/cover.png").status_code == 404
+
+
+def test_publish_and_edit_enforce_episode_description_length_limit(episode):
+    from pydantic import ValidationError
+    from neuralcast.pipelines.episode_producer.editorial_models import Edit
+    from neuralcast.pipelines.episode_producer.models import (
+        MAX_EPISODE_DESCRIPTION_CHARS,
+    )
+
+    project, receipt, _, _ = episode
+    too_long = "a" * (MAX_EPISODE_DESCRIPTION_CHARS + 1)
+    with pytest.raises(ValueError, match="at most 600 characters"):
+        publication.publish(project, receipt["render_hash"], too_long)
+
+    receipt["summary"] = too_long
+    write_json(project.runtime / receipt["revision"] / "production.json", receipt)
+    with pytest.raises(ValueError, match="at most 600 characters"):
+        publication.publish(project, receipt["render_hash"])
+
+    with pytest.raises(ValidationError):
+        Edit.model_validate(
+            {
+                "passages": [
+                    {
+                        "segment_id": "opening",
+                        "script": "Hola mundo.",
+                        "explanation": "OK",
+                    }
+                ],
+                "episode_description": too_long,
+            }
+        )
+
+    exact = "b" * MAX_EPISODE_DESCRIPTION_CHARS
+    published = publication.publish(project, receipt["render_hash"], exact)
+    assert published["description"] == exact
