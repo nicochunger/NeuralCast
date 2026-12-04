@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from neuralcast.admin_api.app import create_app
 from neuralcast.pipelines.episode_producer import publication
-from neuralcast.pipelines.sonic_atlas import clear_atlas_cache
+from neuralcast.pipelines.sonic_atlas import TOP_ARTISTS_LIMIT, clear_atlas_cache
 from neuralcast.pipelines.sonic_atlas import indexer as atlas_indexer
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,99}$")
@@ -89,7 +89,7 @@ def _seed_station_fixture(tmp_path: pathlib.Path) -> tuple[pathlib.Path, pathlib
     return tmp_path, cat_dir
 
 
-def test_atlas_public_endpoints_headers_etag_head_and_404s(
+def test_atlas_public_endpoints_slim_vault_artist_playlist_headers_etag_head_and_404s(
     tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     root, cat_dir = _seed_station_fixture(tmp_path)
@@ -103,8 +103,10 @@ def test_atlas_public_endpoints_headers_etag_head_and_404s(
 
     client = TestClient(create_app())
 
-    # Public endpoint requires NO Authorization header even when admin token is configured.
-    res = client.get("/public/atlas/neuralcast")
+    # 1. Slim core atlas (uncompressed identity + gzip check).
+    res = client.get(
+        "/public/atlas/neuralcast", headers={"Accept-Encoding": "identity"}
+    )
     assert res.status_code == 200
     assert res.headers["cache-control"] == "public, max-age=120"
     assert res.headers["x-content-type-options"] == "nosniff"
@@ -121,9 +123,23 @@ def test_atlas_public_endpoints_headers_etag_head_and_404s(
     assert payload["stats"]["unique_tracks"] == 3
     assert payload["stats"]["bridge_count"] == 1
     assert payload["stats"]["episode_count"] == 1
+    assert "artists" not in payload
+    assert len(payload["top_artists"]) == 3
+    assert all("tracks" not in a for a in payload["top_artists"])
+    assert len(payload["clusters"]) == 2
+
+    # GZip encoding over responses >= 1024 bytes.
+    gz_res = client.get(
+        "/public/atlas/neuralcast", headers={"Accept-Encoding": "gzip"}
+    )
+    assert gz_res.status_code == 200
+    assert gz_res.headers.get("content-encoding") == "gzip"
+    assert gz_res.json() == payload
 
     # HEAD returns empty body with Content-Length and matching ETag.
-    head_res = client.head("/public/atlas/neuralcast")
+    head_res = client.head(
+        "/public/atlas/neuralcast", headers={"Accept-Encoding": "identity"}
+    )
     assert head_res.status_code == 200
     assert head_res.content == b""
     assert head_res.headers["etag"] == etag
@@ -142,8 +158,84 @@ def test_atlas_public_endpoints_headers_etag_head_and_404s(
         assert not_mod.headers["etag"] == etag
         assert not_mod.headers["cache-control"] == "public, max-age=120"
 
-    # Playlist detail endpoint GET / HEAD / 304.
-    detail_res = client.get("/public/atlas/neuralcast/playlist/classic-rock")
+    # 2. Lazy full Vault endpoint (/public/atlas/{station}/vault).
+    vault_res = client.get(
+        "/public/atlas/neuralcast/vault", headers={"Accept-Encoding": "identity"}
+    )
+    assert vault_res.status_code == 200
+    assert vault_res.headers["cache-control"] == "public, max-age=120"
+    assert vault_res.headers["x-content-type-options"] == "nosniff"
+    assert vault_res.headers["access-control-allow-origin"] == "*"
+    vault_etag = vault_res.headers["etag"]
+    vault_data = vault_res.json()
+    assert vault_data["station"] == "neuralcast"
+    assert vault_data["generated_at"] == payload["generated_at"]
+    assert {a["slug"] for a in vault_data["artists"]} == {
+        "queen",
+        "pink-floyd",
+        "toto",
+    }
+    queen_vault = next(a for a in vault_data["artists"] if a["slug"] == "queen")
+    assert len(queen_vault["tracks"]) == 1
+    assert queen_vault["tracks"][0]["title"] == "Bohemian Rhapsody"
+
+    vault_head = client.head(
+        "/public/atlas/neuralcast/vault", headers={"Accept-Encoding": "identity"}
+    )
+    assert vault_head.status_code == 200
+    assert vault_head.content == b""
+    assert vault_head.headers["etag"] == vault_etag
+    assert int(vault_head.headers["content-length"]) == len(vault_res.content)
+
+    assert (
+        client.get(
+            "/public/atlas/neuralcast/vault",
+            headers={"If-None-Match": vault_etag},
+        ).status_code
+        == 304
+    )
+
+    # 3. Individual Artist detail endpoint (/public/atlas/{station}/artist/{slug}).
+    artist_res = client.get(
+        "/public/atlas/neuralcast/artist/queen",
+        headers={"Accept-Encoding": "identity"},
+    )
+    assert artist_res.status_code == 200
+    assert artist_res.headers["cache-control"] == "public, max-age=120"
+    assert artist_res.headers["x-content-type-options"] == "nosniff"
+    assert artist_res.headers["access-control-allow-origin"] == "*"
+    artist_etag = artist_res.headers["etag"]
+    artist_data = artist_res.json()
+    assert artist_data["station"] == "neuralcast"
+    assert artist_data["artist"]["slug"] == "queen"
+    assert [p["slug"] for p in artist_data["related_playlists"]] == [
+        "aspen-vibes",
+        "classic-rock",
+    ]
+    assert [e["id"] for e in artist_data["episodes"]] == ["rock-story"]
+
+    artist_head = client.head(
+        "/public/atlas/neuralcast/artist/queen",
+        headers={"Accept-Encoding": "identity"},
+    )
+    assert artist_head.status_code == 200
+    assert artist_head.content == b""
+    assert artist_head.headers["etag"] == artist_etag
+    assert int(artist_head.headers["content-length"]) == len(artist_res.content)
+
+    assert (
+        client.get(
+            "/public/atlas/neuralcast/artist/queen",
+            headers={"If-None-Match": artist_etag},
+        ).status_code
+        == 304
+    )
+
+    # 4. Playlist detail endpoint GET / HEAD / 304.
+    detail_res = client.get(
+        "/public/atlas/neuralcast/playlist/classic-rock",
+        headers={"Accept-Encoding": "identity"},
+    )
     assert detail_res.status_code == 200
     assert detail_res.headers["cache-control"] == "public, max-age=120"
     assert detail_res.headers["x-content-type-options"] == "nosniff"
@@ -161,21 +253,39 @@ def test_atlas_public_endpoints_headers_etag_head_and_404s(
         {"artist": "Queen", "title": "Bohemian Rhapsody"}
     ]
 
-    detail_head = client.head("/public/atlas/neuralcast/playlist/classic-rock")
+    detail_head = client.head(
+        "/public/atlas/neuralcast/playlist/classic-rock",
+        headers={"Accept-Encoding": "identity"},
+    )
     assert detail_head.status_code == 200
     assert detail_head.content == b""
     assert detail_head.headers["etag"] == detail_etag
     assert int(detail_head.headers["content-length"]) == len(detail_res.content)
 
-    detail_304 = client.get(
-        "/public/atlas/neuralcast/playlist/classic-rock",
-        headers={"If-None-Match": detail_etag},
+    assert (
+        client.get(
+            "/public/atlas/neuralcast/playlist/classic-rock",
+            headers={"If-None-Match": detail_etag},
+        ).status_code
+        == 304
     )
-    assert detail_304.status_code == 304
 
-    # 404 cases.
+    # 5. 404 cases across all routes.
     assert client.get("/public/atlas/unknown-station").status_code == 404
     assert client.head("/public/atlas/unknown-station").status_code == 404
+    assert client.get("/public/atlas/unknown-station/vault").status_code == 404
+    assert client.head("/public/atlas/unknown-station/vault").status_code == 404
+    assert (
+        client.get("/public/atlas/unknown-station/artist/queen").status_code == 404
+    )
+    assert (
+        client.get("/public/atlas/neuralcast/artist/nonexistent-artist").status_code
+        == 404
+    )
+    assert (
+        client.head("/public/atlas/neuralcast/artist/nonexistent-artist").status_code
+        == 404
+    )
     assert (
         client.get("/public/atlas/unknown-station/playlist/classic-rock").status_code
         == 404
@@ -194,25 +304,49 @@ def test_real_station_files_smoke_index_cleanly() -> None:
     """Read-only smoke check against the real NeuralCast and NeuralForge data."""
     client = TestClient(create_app())
 
-    expected_accents = {
-        "neuralcast": ("NeuralCast", "#1f8a78"),
-        "neuralforge": ("NeuralForge", "#b55748"),
+    expected_stations = {
+        "neuralcast": ("NeuralCast", "#1f8a78", 6, 85_000),
+        "neuralforge": ("NeuralForge", "#b55748", 4, 45_000),
     }
 
-    for station, (expected_name, expected_accent) in expected_accents.items():
-        res = client.get(f"/public/atlas/{station}")
+    for station, (
+        expected_name,
+        expected_accent,
+        expected_clusters,
+        max_slim_bytes,
+    ) in expected_stations.items():
+        res = client.get(
+            f"/public/atlas/{station}", headers={"Accept-Encoding": "identity"}
+        )
         assert res.status_code == 200
-        data = res.json()
+        assert len(res.content) < max_slim_bytes, (
+            f"Slim payload for {station} exceeded {max_slim_bytes} bytes: {len(res.content)}"
+        )
 
+        gz_res = client.get(
+            f"/public/atlas/{station}", headers={"Accept-Encoding": "gzip"}
+        )
+        assert gz_res.status_code == 200
+        assert gz_res.headers.get("content-encoding") == "gzip"
+
+        data = res.json()
         assert data["station"] == station
         assert data["station_name"] == expected_name
         assert data["accent"] == expected_accent
+        assert "artists" not in data
         assert data["stats"]["playlist_count"] > 0
         assert data["stats"]["unique_tracks"] > 0
         assert data["stats"]["unique_artists"] > 0
         assert len(data["playlists"]) == data["stats"]["playlist_count"]
         assert len(data["bridges"]) == data["stats"]["bridge_count"]
         assert len(data["decades"]) > 0
+        assert len(data["top_artists"]) == TOP_ARTISTS_LIMIT
+        assert len(data["clusters"]) == expected_clusters
+
+        clustered_slugs = {
+            slug for c in data["clusters"] for slug in c["playlist_slugs"]
+        }
+        assert clustered_slugs == {pl["slug"] for pl in data["playlists"]}
 
         for pl in data["playlists"]:
             assert SLUG_RE.match(pl["slug"]), f"Invalid slug: {pl['slug']}"
@@ -221,11 +355,26 @@ def test_real_station_files_smoke_index_cleanly() -> None:
             assert pl["rotation_role"] in {"themed", "open_only", "reserved_window"}
             assert pl["description"], f"Missing editorial description for {pl['name']}"
 
-        for artist in data["artists"]:
+        # Verify lazy vault endpoint returns full artist roster cleanly.
+        vault_res = client.get(f"/public/atlas/{station}/vault")
+        assert vault_res.status_code == 200
+        assert vault_res.headers.get("content-encoding") == "gzip"
+        vault_data = vault_res.json()
+        assert len(vault_data["artists"]) == data["stats"]["unique_artists"]
+        for artist in vault_data["artists"]:
             assert SLUG_RE.match(artist["slug"]), f"Invalid artist slug: {artist['slug']}"
-            assert not any(
-                "youtu" in artist["name"].casefold() for _ in (0,)
-            ), f"Unstripped URL in artist: {artist['name']}"
+            assert "youtu" not in artist["name"].casefold()
+
+        # Verify individual artist detail endpoint.
+        top_slug = data["top_artists"][0]["slug"]
+        artist_res = client.get(f"/public/atlas/{station}/artist/{top_slug}")
+        assert artist_res.status_code == 200
+        artist_payload = artist_res.json()
+        assert artist_payload["station"] == station
+        assert artist_payload["artist"]["slug"] == top_slug
+        assert len(artist_payload["related_playlists"]) == len(
+            artist_payload["artist"]["playlists"]
+        )
 
         # Verify first playlist detail route succeeds cleanly.
         first_slug = data["playlists"][0]["slug"]

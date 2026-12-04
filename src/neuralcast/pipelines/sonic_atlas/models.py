@@ -22,6 +22,27 @@ class AtlasSampleTrack(BaseModel):
     year: int | None = None
 
 
+class AtlasClusterRegion(BaseModel):
+    id: str
+    label: str
+    playlist_slugs: list[str] = Field(default_factory=list)
+    cx: float
+    cy: float
+    rx: float
+    ry: float
+
+
+class AtlasArtistSummary(BaseModel):
+    slug: str
+    name: str
+    track_count: int
+    min_year: int | None = None
+    max_year: int | None = None
+    playlists: list[str] = Field(default_factory=list)
+    episode_ids: list[str] = Field(default_factory=list)
+    host_story_count: int = 0
+
+
 class AtlasPlaylistNode(BaseModel):
     slug: str
     name: str
@@ -130,7 +151,21 @@ class StationAtlasPayload(BaseModel):
     bridges: list[AtlasBridge] = Field(default_factory=list)
     decades: list[AtlasDecadeBucket] = Field(default_factory=list)
     episodes: list[AtlasEpisodeRef] = Field(default_factory=list)
+    clusters: list[AtlasClusterRegion] = Field(default_factory=list)
+    top_artists: list[AtlasArtistSummary] = Field(default_factory=list)
+
+
+class StationVaultPayload(BaseModel):
+    station: str
+    generated_at: str
     artists: list[AtlasArtistEntry] = Field(default_factory=list)
+
+
+class ArtistDetailPayload(BaseModel):
+    station: str
+    artist: AtlasArtistEntry
+    related_playlists: list[AtlasPlaylistNode] = Field(default_factory=list)
+    episodes: list[AtlasEpisodeRef] = Field(default_factory=list)
 
 
 class PlaylistDetailTrack(BaseModel):

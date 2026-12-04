@@ -7,7 +7,12 @@ import json
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
-from neuralcast.pipelines.sonic_atlas import get_playlist_detail, get_station_atlas
+from neuralcast.pipelines.sonic_atlas import (
+    get_artist_detail,
+    get_playlist_detail,
+    get_station_atlas,
+    get_station_vault,
+)
 
 JSON_MEDIA_TYPE = "application/json; charset=utf-8"
 
@@ -31,6 +36,15 @@ def _document(request: Request, content: bytes, media_type: str) -> Response:
     )
 
 
+def _serialize_json(payload: object) -> bytes:
+    return json.dumps(
+        payload,
+        ensure_ascii=False,
+        allow_nan=False,
+        separators=(",", ":"),
+    ).encode("utf-8")
+
+
 def atlas_router() -> APIRouter:
     router = APIRouter()
 
@@ -41,12 +55,37 @@ def atlas_router() -> APIRouter:
             payload = get_station_atlas(station)
         except ValueError as exc:
             raise HTTPException(status_code=404, detail="Unknown station") from exc
-        content = json.dumps(
-            payload.model_dump(mode="json"),
-            ensure_ascii=False,
-            allow_nan=False,
-        ).encode("utf-8")
-        return _document(request, content, JSON_MEDIA_TYPE)
+        return _document(
+            request,
+            _serialize_json(payload.model_dump(mode="json")),
+            JSON_MEDIA_TYPE,
+        )
+
+    @router.get("/public/atlas/{station}/vault")
+    @router.head("/public/atlas/{station}/vault", include_in_schema=False)
+    def station_vault(station: str, request: Request) -> Response:
+        try:
+            payload = get_station_vault(station)
+        except ValueError as exc:
+            raise HTTPException(status_code=404, detail="Unknown station") from exc
+        return _document(
+            request,
+            _serialize_json(payload.model_dump(mode="json")),
+            JSON_MEDIA_TYPE,
+        )
+
+    @router.get("/public/atlas/{station}/artist/{slug}")
+    @router.head("/public/atlas/{station}/artist/{slug}", include_in_schema=False)
+    def artist_detail(station: str, slug: str, request: Request) -> Response:
+        try:
+            payload = get_artist_detail(station, slug)
+        except (ValueError, KeyError) as exc:
+            raise HTTPException(status_code=404, detail="Unknown artist") from exc
+        return _document(
+            request,
+            _serialize_json(payload.model_dump(mode="json")),
+            JSON_MEDIA_TYPE,
+        )
 
     @router.get("/public/atlas/{station}/playlist/{slug}")
     @router.head("/public/atlas/{station}/playlist/{slug}", include_in_schema=False)
@@ -55,11 +94,10 @@ def atlas_router() -> APIRouter:
             payload = get_playlist_detail(station, slug)
         except (ValueError, KeyError) as exc:
             raise HTTPException(status_code=404, detail="Unknown playlist") from exc
-        content = json.dumps(
-            payload.model_dump(mode="json"),
-            ensure_ascii=False,
-            allow_nan=False,
-        ).encode("utf-8")
-        return _document(request, content, JSON_MEDIA_TYPE)
+        return _document(
+            request,
+            _serialize_json(payload.model_dump(mode="json")),
+            JSON_MEDIA_TYPE,
+        )
 
     return router

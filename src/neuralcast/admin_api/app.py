@@ -12,6 +12,7 @@ import time
 from collections.abc import AsyncIterator, Callable
 from typing import Any
 
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, StreamingResponse
 
 from fastapi import (
@@ -427,6 +428,7 @@ def create_app(
     """Create the FastAPI application for the admin HTTP service."""
 
     app = FastAPI(title="NeuralCast Admin API", version="0.2.0")
+    app.add_middleware(GZipMiddleware, minimum_size=1024)
     app.state.job_manager = job_manager or JobManager()
     app.state.station_service = station_service or AdminStationService()
     app.state.schedule_presentation_loader = schedule_presentation_loader

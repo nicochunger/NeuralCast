@@ -36,9 +36,15 @@ from .descriptions import (
     load_playlist_descriptions,
     normalize_heading_key,
 )
-from .layout import compute_constellation_layout
+from .layout import (
+    assign_playlist_cluster,
+    compute_cluster_regions,
+    compute_constellation_layout,
+)
 from .models import (
+    ArtistDetailPayload,
     AtlasArtistEntry,
+    AtlasArtistSummary,
     AtlasArtistTrack,
     AtlasBridge,
     AtlasDecadeBucket,
@@ -58,6 +64,7 @@ from .models import (
     PlaylistDetailTrack,
     RotationRole,
     StationAtlasPayload,
+    StationVaultPayload,
 )
 
 STATION_META: dict[str, dict[str, str]] = {
@@ -66,6 +73,7 @@ STATION_META: dict[str, dict[str, str]] = {
 }
 
 SUPPORTED_STATIONS: tuple[str, ...] = tuple(ALLOWED_STATION_SLUGS)
+TOP_ARTISTS_LIMIT = 24
 
 _YEAR_PATTERN = re.compile(r"\b(1\d{3}|20\d{2}|2100)\b")
 _NON_SLUG_CHARS = re.compile(r"[^a-z0-9]+")
@@ -78,7 +86,9 @@ _CACHE_LOCK = threading.Lock()
 class _IndexedStation:
     signature: tuple[tuple[str, int, int], ...]
     atlas: StationAtlasPayload
+    vault: StationVaultPayload
     playlist_details: dict[str, PlaylistDetailPayload]
+    artist_details: dict[str, ArtistDetailPayload]
 
 
 _ATLAS_CACHE: dict[tuple[str, str, str], _IndexedStation] = {}
@@ -232,15 +242,11 @@ def _classify_rotation_role(
     }
     if normalized_name in open_only_keys:
         return "open_only"
-    # Tolerate minor singular/plural drift in schedule_generator config
-    # (e.g. "Symphonic Classic" vs "Symphonic Classics").
     if normalized_name.endswith("s") and normalized_name[:-1] in open_only_keys:
         return "open_only"
     if f"{normalized_name}s" in open_only_keys:
         return "open_only"
 
-    # If schedule_state explicitly annotates reserved_window/open_only roles, consult it;
-    # otherwise themed is the default for scheduled playlists.
     if isinstance(schedule_state, Mapping):
         for block in schedule_state.get("expanded_blocks") or ():
             if not isinstance(block, Mapping):
@@ -390,6 +396,7 @@ class _PlaylistRaw:
     description: str
     placement_notes: str
     rotation_role: RotationRole
+    cluster_id: str
     tracks: list[_PlaylistTrackRecord]
     track_by_key: dict[tuple[str, str], _PlaylistTrackRecord]
 
@@ -411,9 +418,9 @@ def _build_indexed_station(
     used_playlist_slugs: set[str] = set()
     raw_playlists: list[_PlaylistRaw] = []
 
-    # Track canonical artist display casing across the station.
     artist_display_counts: dict[str, Counter[str]] = defaultdict(Counter)
     artist_fuzzy_to_key: dict[str, str] = {}
+    cluster_members_by_id: dict[str, list[str]] = defaultdict(list)
 
     for csv_path in csv_paths:
         try:
@@ -429,6 +436,10 @@ def _build_indexed_station(
         description = editorial.description if editorial else ""
         placement_notes = editorial.placement_notes if editorial else ""
         rotation_role = _classify_rotation_role(station, playlist_name, schedule_state)
+        cluster_spec = assign_playlist_cluster(
+            station, playlist_name, playlist_slug, description
+        )
+        cluster_members_by_id[cluster_spec.id].append(playlist_slug)
 
         deduped_tracks: list[_PlaylistTrackRecord] = []
         track_by_key: dict[tuple[str, str], _PlaylistTrackRecord] = {}
@@ -453,9 +464,7 @@ def _build_indexed_station(
             if fuzzy and fuzzy not in artist_fuzzy_to_key:
                 artist_fuzzy_to_key[fuzzy] = artist_key
 
-        deduped_tracks.sort(
-            key=lambda item: (item.track_key[0], item.track_key[1])
-        )
+        deduped_tracks.sort(key=lambda item: (item.track_key[0], item.track_key[1]))
         raw_playlists.append(
             _PlaylistRaw(
                 slug=playlist_slug,
@@ -463,12 +472,12 @@ def _build_indexed_station(
                 description=description,
                 placement_notes=placement_notes,
                 rotation_role=rotation_role,
+                cluster_id=cluster_spec.id,
                 tracks=deduped_tracks,
                 track_by_key=track_by_key,
             )
         )
 
-    # Canonical artist names and slugs.
     canonical_artist_name: dict[str, str] = {}
     artist_slug_by_key: dict[str, str] = {}
     used_artist_slugs: set[str] = set()
@@ -480,7 +489,6 @@ def _build_indexed_station(
             best_name, used_artist_slugs, fallback_prefix="artist"
         )
 
-    # Global track index: track_key -> representative metadata + playlist slugs.
     track_playlists: dict[tuple[str, str], list[str]] = defaultdict(list)
     track_representative: dict[tuple[str, str], _PlaylistTrackRecord] = {}
     fuzzy_track_to_key: dict[tuple[str, str], tuple[str, str]] = {}
@@ -564,9 +572,7 @@ def _build_indexed_station(
                 )
             )
 
-    bridges.sort(
-        key=lambda b: (-b.shared_count, -b.jaccard, b.source, b.target)
-    )
+    bridges.sort(key=lambda b: (-b.shared_count, -b.jaccard, b.source, b.target))
     for slug in playlist_bridges_map:
         playlist_bridges_map[slug].sort(
             key=lambda b: (-b.shared_count, -b.jaccard, b.playlist_slug)
@@ -575,6 +581,7 @@ def _build_indexed_station(
     # Published podcast episodes cross-linking.
     episode_manifests = _load_published_episodes_readonly(station, catalogue_dir)
     episodes_refs: list[AtlasEpisodeRef] = []
+    episodes_by_id: dict[str, AtlasEpisodeRef] = {}
     playlist_episode_ids: dict[str, list[str]] = defaultdict(list)
     artist_episode_ids: dict[str, list[str]] = defaultdict(list)
     track_episode_ids: dict[tuple[str, str], list[str]] = defaultdict(list)
@@ -594,7 +601,8 @@ def _build_indexed_station(
         raw_duration = manifest.get("duration")
         ep_duration = (
             float(raw_duration)
-            if isinstance(raw_duration, (int, float)) and math.isfinite(float(raw_duration))
+            if isinstance(raw_duration, (int, float))
+            and math.isfinite(float(raw_duration))
             else None
         )
 
@@ -643,7 +651,6 @@ def _build_indexed_station(
                             )
                         )
             else:
-                # Fall back to artist-only link if the chapter's track isn't in CSVs.
                 artist_key = ch_artist.lower()
                 if artist_key not in canonical_artist_name:
                     artist_key = artist_fuzzy_to_key.get(
@@ -674,19 +681,19 @@ def _build_indexed_station(
         for artist_key in matched_artist_keys:
             artist_episode_ids[artist_key].append(ep_id)
 
-        episodes_refs.append(
-            AtlasEpisodeRef(
-                id=ep_id,
-                station=station,
-                title=ep_title,
-                episode_number=ep_number,
-                description=ep_description,
-                published_at=ep_published_at,
-                duration=ep_duration,
-                playlist_slugs=sorted_pl_slugs,
-                matched_artists=sorted_artist_names,
-            )
+        ep_ref = AtlasEpisodeRef(
+            id=ep_id,
+            station=station,
+            title=ep_title,
+            episode_number=ep_number,
+            description=ep_description,
+            published_at=ep_published_at,
+            duration=ep_duration,
+            playlist_slugs=sorted_pl_slugs,
+            matched_artists=sorted_artist_names,
         )
+        episodes_refs.append(ep_ref)
+        episodes_by_id[ep_id] = ep_ref
 
     # Host companion stories cross-linking.
     artist_stories: dict[str, list[AtlasHostStory]] = defaultdict(list)
@@ -705,18 +712,21 @@ def _build_indexed_station(
         artist_story_seen[artist_key].add(dedupe)
         artist_stories[artist_key].append(story)
 
-    # Deterministic 2D constellation coordinates.
+    # Deterministic 2D constellation coordinates + semantic cluster territories.
     layout_edges = [
         (b.source, b.target, float(b.shared_count) + b.jaccard * 10.0)
         for b in bridges
     ]
     node_weights = {pl.slug: float(len(pl.tracks)) for pl in raw_playlists}
+    node_clusters = {pl.slug: pl.cluster_id for pl in raw_playlists}
     coords = compute_constellation_layout(
         station,
         [pl.slug for pl in raw_playlists],
         layout_edges,
         node_weights=node_weights,
+        node_clusters=node_clusters,
     )
+    clusters = compute_cluster_regions(station, cluster_members_by_id, coords)
 
     # Assemble Playlist nodes and Decade aggregates.
     playlist_nodes: list[AtlasPlaylistNode] = []
@@ -825,7 +835,7 @@ def _build_indexed_station(
             )
         )
 
-    # Assemble Artist Vault entries.
+    # Assemble full Artist Vault entries.
     artist_tracks_map: dict[str, list[AtlasArtistTrack]] = defaultdict(list)
     artist_playlists_map: dict[str, set[str]] = defaultdict(set)
     artist_years_map: dict[str, list[int]] = defaultdict(list)
@@ -870,6 +880,20 @@ def _build_indexed_station(
         key=lambda a: (-a.track_count, -len(a.playlists), a.name.casefold(), a.slug)
     )
 
+    top_artist_summaries = [
+        AtlasArtistSummary(
+            slug=artist.slug,
+            name=artist.name,
+            track_count=artist.track_count,
+            min_year=artist.min_year,
+            max_year=artist.max_year,
+            playlists=artist.playlists,
+            episode_ids=artist.episode_ids,
+            host_story_count=len(artist.host_stories),
+        )
+        for artist in artists[:TOP_ARTISTS_LIMIT]
+    ]
+
     stats = AtlasStats(
         playlist_count=len(playlist_nodes),
         total_entries=total_entries,
@@ -881,19 +905,47 @@ def _build_indexed_station(
         episode_count=len(episodes_refs),
     )
 
+    generated_at = dt.datetime.now(dt.timezone.utc).isoformat()
     meta = STATION_META[station]
     atlas = StationAtlasPayload(
         station=station,
         station_name=meta["name"],
         accent=meta["accent"],
-        generated_at=dt.datetime.now(dt.timezone.utc).isoformat(),
+        generated_at=generated_at,
         stats=stats,
         playlists=playlist_nodes,
         bridges=bridges,
         decades=decades,
         episodes=episodes_refs,
+        clusters=clusters,
+        top_artists=top_artist_summaries,
+    )
+
+    vault = StationVaultPayload(
+        station=station,
+        generated_at=generated_at,
         artists=artists,
     )
+
+    artist_details: dict[str, ArtistDetailPayload] = {}
+    for artist in artists:
+        related_pls = [
+            playlist_node_by_slug[pl_slug]
+            for pl_slug in artist.playlists
+            if pl_slug in playlist_node_by_slug
+        ]
+        related_pls.sort(key=lambda node: node.name.casefold())
+        related_eps = [
+            episodes_by_id[ep_id]
+            for ep_id in artist.episode_ids
+            if ep_id in episodes_by_id
+        ]
+        artist_details[artist.slug] = ArtistDetailPayload(
+            station=station,
+            artist=artist,
+            related_playlists=related_pls,
+            episodes=related_eps,
+        )
 
     # Pre-build PlaylistDetailPayload per playlist slug.
     playlist_details: dict[str, PlaylistDetailPayload] = {}
@@ -938,7 +990,9 @@ def _build_indexed_station(
     return _IndexedStation(
         signature=signature,
         atlas=atlas,
+        vault=vault,
         playlist_details=playlist_details,
+        artist_details=artist_details,
     )
 
 
@@ -976,10 +1030,39 @@ def get_station_atlas(
     station_dir: pathlib.Path | None = None,
     catalogue_dir: pathlib.Path | None = None,
 ) -> StationAtlasPayload:
-    """Return the cached (or freshly built) StationAtlasPayload for a station."""
+    """Return the cached (or freshly built) slim StationAtlasPayload for a station."""
     return _get_or_build_station(
         station, station_dir=station_dir, catalogue_dir=catalogue_dir
     ).atlas
+
+
+def get_station_vault(
+    station: str,
+    *,
+    station_dir: pathlib.Path | None = None,
+    catalogue_dir: pathlib.Path | None = None,
+) -> StationVaultPayload:
+    """Return the cached full StationVaultPayload (all artists + tracks) for a station."""
+    return _get_or_build_station(
+        station, station_dir=station_dir, catalogue_dir=catalogue_dir
+    ).vault
+
+
+def get_artist_detail(
+    station: str,
+    slug: str,
+    *,
+    station_dir: pathlib.Path | None = None,
+    catalogue_dir: pathlib.Path | None = None,
+) -> ArtistDetailPayload:
+    """Return the cached ArtistDetailPayload for a station artist slug."""
+    indexed = _get_or_build_station(
+        station, station_dir=station_dir, catalogue_dir=catalogue_dir
+    )
+    detail = indexed.artist_details.get(slug)
+    if detail is None:
+        raise KeyError(f"Unknown artist '{slug}' for station '{indexed.atlas.station}'.")
+    return detail
 
 
 def get_playlist_detail(
@@ -995,5 +1078,7 @@ def get_playlist_detail(
     )
     detail = indexed.playlist_details.get(slug)
     if detail is None:
-        raise KeyError(f"Unknown playlist '{slug}' for station '{indexed.atlas.station}'.")
+        raise KeyError(
+            f"Unknown playlist '{slug}' for station '{indexed.atlas.station}'."
+        )
     return detail
