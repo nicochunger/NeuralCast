@@ -18,7 +18,7 @@ from .archetype_policies import (
 from .models import Archetype, StationPersonality
 
 _ARCHETYPE_POLICY_REGISTRY = get_archetype_policy_registry()
-_BASE_ARCHETYPE_POLICY = _ARCHETYPE_POLICY_REGISTRY.profiles["base"]
+_BASE_ARCHETYPE_POLICY = _ARCHETYPE_POLICY_REGISTRY.default_profile
 
 STORY_ROOT = ASSETS_ROOT / "stories"
 STORY_OUTPUT_DIR = STORY_ROOT / "snippets"
@@ -44,7 +44,9 @@ ORCHESTRATOR_LOG_FILENAME = "ai_host_orchestrator.log"
 ORCHESTRATOR_SEGMENT_EVENTS_LOG_FILENAME = "ai_host_orchestrator_segments.log"
 LOCK_STALE_SECONDS = 10 * 60
 
-LEAD_TIME_SECONDS = 90
+LEAD_TIME_SECONDS = min(
+    policy.lead_time_seconds for policy in _BASE_ARCHETYPE_POLICY.archetypes.values()
+)
 ARCHETYPE_LEAD_TIME_SECONDS: Dict[Archetype, int] = {
     archetype: policy.lead_time_seconds
     for archetype, policy in _BASE_ARCHETYPE_POLICY.archetypes.items()
@@ -87,10 +89,20 @@ def cadence_settings_for_station(station_slug: str) -> StationCadenceSettings:
 
 
 def archetype_settings_for_station(station_slug: str) -> ResolvedArchetypeProfile:
-    return get_archetype_policy_registry().profiles.get(
-        str(station_slug or "").strip().lower(),
-        DEFAULT_ARCHETYPE_SETTINGS,
-    )
+    key = str(station_slug or "").strip().lower()
+    policy_registry = get_archetype_policy_registry()
+    if key in policy_registry.profiles:
+        return policy_registry.profiles[key]
+
+    from .channels import get_channel_registry
+
+    channel_registry = get_channel_registry()
+    if key in channel_registry.channels:
+        return channel_registry.channels[key].archetype_policy
+    mapped_channel = channel_registry.legacy_station_channels.get(key)
+    if mapped_channel and mapped_channel in channel_registry.channels:
+        return channel_registry.channels[mapped_channel].archetype_policy
+    return DEFAULT_ARCHETYPE_SETTINGS
 
 
 def cooldown_seconds_for_archetype(

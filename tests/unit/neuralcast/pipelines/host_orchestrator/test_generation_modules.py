@@ -211,6 +211,10 @@ def test_gemini_text_generation_handles_text_empty_and_grounded_no_script(monkey
     assert config.automatic_function_calling.disable is True
     assert config.temperature is None
     assert config.top_p is None
+    assert config.thinking_config is not None
+    assert config.thinking_config.thinking_level.value == "LOW"
+    assert config.http_options is not None
+    assert config.http_options.timeout == text_generation.HOST_GEMINI_TIMEOUT_MS
 
     class EmptyClient:
         models = SimpleNamespace(
@@ -259,6 +263,8 @@ def test_gemini_text_generation_keeps_search_and_legacy_sampling(monkeypatch) ->
     assert config.automatic_function_calling.disable is True
     assert config.temperature is None
     assert config.top_p is None
+    assert config.thinking_config is not None
+    assert config.thinking_config.thinking_level.value == "LOW"
 
     text_generation.gemini_generate_text(
         "prompt", "system", 0.3, 0.8, False, model="gemini-2.5-flash"
@@ -266,3 +272,77 @@ def test_gemini_text_generation_keeps_search_and_legacy_sampling(monkeypatch) ->
     legacy_config = calls[1]["config"]
     assert legacy_config.temperature == 0.3
     assert legacy_config.top_p == 0.8
+    assert legacy_config.thinking_config is None
+
+
+def test_gemini_text_generation_falls_back_to_hydrogen_on_transient_errors(
+    monkeypatch,
+) -> None:
+    class FakeServerError(Exception):
+        def __init__(self, code: int, status: str) -> None:
+            super().__init__(f"{code} {status}")
+            self.code = code
+            self.status = status
+
+    calls: list[dict] = []
+
+    def flaky_generate_content(**kwargs):
+        calls.append(kwargs)
+        if kwargs["model"] == "gemini-4-neon":
+            raise FakeServerError(504, "DEADLINE_EXCEEDED")
+        return SimpleNamespace(text="Fallback script")
+
+    monkeypatch.setattr(
+        text_generation,
+        "get_gemini_client",
+        lambda: SimpleNamespace(
+            models=SimpleNamespace(generate_content=flaky_generate_content)
+        ),
+    )
+
+    result = text_generation.gemini_generate_text(
+        "prompt", "system", 0.3, 0.8, True, model="gemini-4-neon"
+    )
+    assert result == "Fallback script"
+    assert [call["model"] for call in calls] == [
+        "gemini-4-neon",
+        "gemini-4-hydrogen",
+    ]
+    assert calls[1]["config"].tools[0].google_search is not None
+    assert calls[1]["config"].thinking_config.thinking_level.value == "LOW"
+
+    calls.clear()
+
+    def auth_error_generate_content(**kwargs):
+        calls.append(kwargs)
+        raise FakeServerError(403, "PERMISSION_DENIED")
+
+    monkeypatch.setattr(
+        text_generation,
+        "get_gemini_client",
+        lambda: SimpleNamespace(
+            models=SimpleNamespace(generate_content=auth_error_generate_content)
+        ),
+    )
+    with pytest.raises(FakeServerError, match="403 PERMISSION_DENIED"):
+        text_generation.gemini_generate_text(
+            "prompt", "system", 0.3, 0.8, False, model="gemini-4-neon"
+        )
+    assert [call["model"] for call in calls] == ["gemini-4-neon"]
+
+    calls.clear()
+    monkeypatch.setattr(
+        text_generation,
+        "get_gemini_client",
+        lambda: SimpleNamespace(
+            models=SimpleNamespace(
+                generate_content=lambda **kwargs: calls.append(kwargs)
+                or (_ for _ in ()).throw(FakeServerError(503, "UNAVAILABLE"))
+            )
+        ),
+    )
+    with pytest.raises(FakeServerError, match="503 UNAVAILABLE"):
+        text_generation.gemini_generate_text(
+            "prompt", "system", 0.3, 0.8, False, model="gemini-4-hydrogen"
+        )
+    assert [call["model"] for call in calls] == ["gemini-4-hydrogen"]

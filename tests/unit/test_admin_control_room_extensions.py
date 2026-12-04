@@ -167,8 +167,7 @@ def test_host_policy_read_and_atomic_switch(
     res = client.get("/admin/host-policy", headers=auth_headers)
     assert res.status_code == 200
     data = res.json()
-    assert any(p["id"] == "frequent" for p in data["profiles"])
-    assert any(p["id"] == "relaxed" for p in data["profiles"])
+    assert [p["id"] for p in data["profiles"]] == ["frequent", "normal", "relaxed"]
 
     put_res = client.put(
         "/admin/host-policy/channels/neuralcast-es",

@@ -23,12 +23,11 @@ explicitly with `--tts-model`. Channel voice identities and delivery instruction
 are configured separately from the model.
 
 Combined host behavior lives separately in
-`src/neuralcast/assets/stories/archetype_profiles.json`. It defines reusable,
-inheritable profiles for song spacing, speaking deadlines, cooldown multipliers,
-enabled archetypes, weights, cooldowns, lead times, generation settings,
-search, news topics/freshness, and concert countries. News topics use stable
-IDs and concert countries use ISO-style codes; their spoken labels are localized
-in the same file.
+`src/neuralcast/assets/stories/archetype_profiles.json`. It defines shared
+archetype defaults alongside flat, standalone profiles for song spacing,
+speaking deadlines, cooldown multipliers, and per-profile archetype overrides.
+News topics use stable IDs and concert countries use ISO-style codes; their
+spoken labels are localized in the same file.
 
 `neuralforge-fr` targets the AzuraCast station shortcode `neuralforge_fr`. It
 reads NeuralForge playlists and metadata and uses NeuralForge's shared
@@ -80,13 +79,14 @@ For `neuralcast-es` in `host_channels.json`, change only:
 "host_profile": "relaxed"
 ```
 
-Use `"frequent"` to switch to the more active host. Both profiles are reusable
+Use `"frequent"`, `"normal"`, or `"relaxed"`. All three profiles are reusable
 across channels:
 
 | Profile | Song target | Speaking deadline | Cooldown multiplier | Archetypes |
 | --- | --- | --- | --- | --- |
-| `relaxed` | 7–12 | 120 minutes | 2.0 | Disables deep dive, era snapshot, concert check, album spotlight |
 | `frequent` | 2–5 | 45 minutes | 1.0 | All enabled |
+| `normal` | 4–8 | 75 minutes | 1.5 | All enabled |
+| `relaxed` | 7–12 | 120 minutes | 2.0 | Disables deep dive, era snapshot, concert check, album spotlight |
 
 One normal cron check runs every minute per active channel, in either mode.
 It also handles scheduled block intros; no extra intro-only job is needed.
@@ -114,39 +114,41 @@ every minute improves accuracy but can miss songs during downtime or count
 consecutive identical recordings as one. Playback-history reconciliation is
 not part of profile selection.
 
-Create another station's behavior by deriving a profile, for example:
+Every profile in `profiles` is flat and self-contained (no `extends`
+inheritance), defining all three `cadence` fields (`wait_range_songs`,
+`speak_deadline_minutes`, `cooldown_multiplier`) plus optional
+`archetype_overrides`, for example:
 
 ```json
-"my_station": {
-  "extends": "relaxed",
-  "cadence": {"wait_range_songs": [4, 8]},
-  "archetype_overrides": {"news": {"cooldown_seconds": 5400}}
+"normal": {
+  "cadence": {
+    "wait_range_songs": [4, 8],
+    "speak_deadline_minutes": 75,
+    "cooldown_multiplier": 1.5
+  }
 }
 ```
 
-Cadence fields inherit individually. A root profile must define all three:
-`wait_range_songs`, `speak_deadline_minutes`, `cooldown_multiplier`. Bounds and
-deadline must be positive integers; multiplier must be finite and nonnegative.
-Unknown fields, unknown profiles, and inheritance cycles are rejected.
-The legacy `neuralcast` and `neuralforge` profile names remain inherited aliases.
+Bounds and deadline must be positive integers; multiplier must be finite and
+nonnegative. Unknown fields and unknown profile references are rejected.
 Channel topic/country overrides still apply after the selected profile, so a
 frequency switch preserves explicit channel geographic restrictions.
 
 ## Policy format and precedence
 
-The policy file has three top-level catalogs:
+The policy file has four top-level sections:
 
 - `news_topics`: stable topic IDs with localized labels;
 - `concert_countries`: uppercase country codes with localized labels and input
   aliases;
-- `profiles`: reusable archetype policies.
+- `archetypes`: complete baseline definitions for every `Archetype`;
+- `profiles`: flat cadence presets (`frequent`, `normal`, `relaxed`) with
+  optional `archetype_overrides`.
 
-A root profile defines every `Archetype`. A derived profile uses `extends` and
-changes only the required fields through `archetype_overrides`. At runtime the
-effective values are resolved in this order:
+At runtime the effective values are resolved in this order:
 
-1. Complete root profile.
-2. Each inherited profile's `archetype_overrides`.
+1. Shared top-level `archetypes` defaults.
+2. The selected profile's `archetype_overrides`.
 3. The selected channel's `archetype_overrides`.
 
 An archetype policy can configure:
@@ -213,10 +215,10 @@ check accepts Swiss dates only. `neuralforge-es` inherits the unmodified
 NeuralForge profile and continues to cover both Argentina and Switzerland.
 
 Configuration is validated at startup. Unknown archetypes, topic IDs, country
-codes, fields, inheritance cycles, invalid numeric ranges, and empty effective
-topic/country lists fail fast. The resolved channel policy is used by selection,
-prompt construction, format repair, post-generation validation, and runtime
-logging, so a model response outside the configured scope is rejected.
+codes, fields, invalid numeric ranges, and empty effective topic/country lists
+fail fast. The resolved channel policy is used by selection, prompt construction,
+format repair, post-generation validation, and runtime logging, so a model
+response outside the configured scope is rejected.
 
 After changing either JSON file, run at least:
 

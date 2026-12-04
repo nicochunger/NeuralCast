@@ -7,6 +7,7 @@
 - Preserve unrelated user changes in a dirty worktree.
 - Prefer package entrypoints and code under `src/neuralcast/`; do not add root command shims.
 - The supported station slugs are `neuralcast` and `neuralforge`. The CLI default is `neuralforge`.
+- **Communication style:** Summarize changes at a product/behavior level—what changed, why it happened in plain terms, any trade-offs or caveats, and what was verified or deployed. Skip low-level implementation details (CSS class names, internal helper/function names, exact line-by-line mechanics) unless the user asks for them or a specific config/code detail is directly relevant to a decision or problem being discussed.
 
 ## Current Architecture
 

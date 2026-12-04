@@ -59,6 +59,8 @@ def test_accepts_one_insertion_and_logs_exact_remark(caplog):
     writer.assert_called_once()
     args = writer.call_args.kwargs
     assert args["with_search"] is False
+    assert args["model"] == "gemini-4-hydrogen"
+    assert args["thinking_level"] == "LOW"
     assert "An earlier musical observation." in args["prompt"]
     assert "Next comes Another Artist with Another Title." in args["prompt"]
     assert "affectionate dry wit" in args["system_prompt"]

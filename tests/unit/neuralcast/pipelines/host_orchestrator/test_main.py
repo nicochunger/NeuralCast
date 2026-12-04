@@ -167,3 +167,63 @@ def test_select_archetype_respects_closed_gate_and_short_forced_lead_time(
         )
         is None
     )
+
+
+def test_verify_live_injection_window_updates_remaining_or_aborts_stale() -> None:
+    args = SimpleNamespace(station="neuralforge")
+    track = QueueTrack("current", "1", "Sabaton", "The Red Baron", 204)
+    playback = host_main.PlaybackContext(track, 151, "sabaton|the red baron", 1)
+
+    fresh_client = SimpleNamespace(
+        get_now_playing=lambda _station: {
+            "now_playing": {
+                "song": {"id": "1", "artist": "Sabaton", "title": "The Red Baron", "length": 204},
+                "remaining": 42,
+            }
+        }
+    )
+    updated = host_main._verify_live_injection_window(
+        args=args,
+        runtime=SimpleNamespace(client=fresh_client),
+        playback=playback,
+        media_id="99",
+    )
+    assert updated.current_remaining == 42
+
+    deleted: list[tuple[str, int]] = []
+    too_late_client = SimpleNamespace(
+        get_now_playing=lambda _station: {
+            "now_playing": {
+                "song": {"id": "1", "artist": "Sabaton", "title": "The Red Baron", "length": 204},
+                "remaining": 6,
+            }
+        },
+        delete_media_file=lambda station, media_id: deleted.append((station, media_id)),
+    )
+    with pytest.raises(host_main.SegmentWindowExpired, match="insufficient remaining time"):
+        host_main._verify_live_injection_window(
+            args=args,
+            runtime=SimpleNamespace(client=too_late_client),
+            playback=playback,
+            media_id="99",
+        )
+    assert deleted == [("neuralforge", 99)]
+
+    deleted.clear()
+    changed_client = SimpleNamespace(
+        get_now_playing=lambda _station: {
+            "now_playing": {
+                "song": {"id": "2", "artist": "Powerwolf", "title": "We Drink Your Blood", "length": 228},
+                "remaining": 220,
+            }
+        },
+        delete_media_file=lambda station, media_id: deleted.append((station, media_id)),
+    )
+    with pytest.raises(host_main.SegmentWindowExpired, match="target track already changed"):
+        host_main._verify_live_injection_window(
+            args=args,
+            runtime=SimpleNamespace(client=changed_client),
+            playback=playback,
+            media_id="100",
+        )
+    assert deleted == [("neuralforge", 100)]

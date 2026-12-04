@@ -652,6 +652,13 @@ def _publish_segment(
         if refreshed is None:
             raise BlockIntroDeferred("Block intro boundary changed during upload")
         playback, queue_context = refreshed
+    else:
+        playback = _verify_live_injection_window(
+            args=args,
+            runtime=runtime,
+            playback=playback,
+            media_id=media_id,
+        )
 
     if before_inject is not None:
         # A timeout can mean Liquidsoap accepted the request but its response
@@ -759,6 +766,63 @@ def _publish_segment(
 
 class BlockIntroDeferred(RuntimeError):
     """The prepared intro no longer has a safe next-boundary insertion slot."""
+
+
+class SegmentWindowExpired(RuntimeError):
+    """The target track ended or left too little time before queueing."""
+
+
+OPTIONAL_EDIT_MIN_REMAINING_SECONDS = 35
+SEGMENT_INJECT_MIN_REMAINING_SECONDS = BLOCK_INTRO_INSERT_LEAD_SECONDS
+
+
+def _verify_live_injection_window(
+    *,
+    args: argparse.Namespace,
+    runtime: StationRuntime,
+    playback: PlaybackContext,
+    media_id: str,
+) -> PlaybackContext:
+    if not hasattr(runtime.client, "get_now_playing"):
+        return playback
+    try:
+        live_payload = runtime.client.get_now_playing(args.station)
+    except Exception as exc:  # noqa: BLE001
+        LOGGER.warning(
+            "[gate] Pre-queue now-playing refresh failed (%s); proceeding with queue.",
+            type(exc).__name__,
+        )
+        return playback
+    live_track, live_remaining = extract_current_track(live_payload)
+    if live_track is None or live_remaining is None:
+        return playback
+    live_key = track_key(live_track.artist, live_track.title)
+    if live_key != playback.current_key:
+        reason = (
+            f"target track already changed before queueing "
+            f"(expected={playback.current_track.artist} - {playback.current_track.title}, "
+            f"live={live_track.artist} - {live_track.title})"
+        )
+    elif live_remaining < SEGMENT_INJECT_MIN_REMAINING_SECONDS:
+        reason = (
+            f"insufficient remaining time before queueing "
+            f"({live_remaining}s < {SEGMENT_INJECT_MIN_REMAINING_SECONDS}s)"
+        )
+    else:
+        return replace(playback, current_remaining=live_remaining)
+
+    LOGGER.warning("[gate] Aborting segment injection: %s", reason)
+    if hasattr(runtime.client, "delete_media_file"):
+        try:
+            runtime.client.delete_media_file(args.station, int(media_id))
+            LOGGER.info("[cleanup] Deleted unqueued remote media_id=%s", media_id)
+        except Exception as exc:  # noqa: BLE001
+            LOGGER.warning(
+                "[cleanup] Failed to delete unqueued remote media_id=%s (%s)",
+                media_id,
+                type(exc).__name__,
+            )
+    raise SegmentWindowExpired(reason)
 
 
 def _publish_prepared_intro(
@@ -1219,9 +1283,31 @@ class HostOrchestratorRuntime:
                         iso_utc(intro_plan.expected_play_at),
                     )
                 elif queue_context.schedule_context is not None:
-                    # Start-window context alone must never cause a late intro
-                    # after the first boundary has already passed.
                     if queue_context.schedule_context.mention_intent == "start":
+                        block_start_ts = dt.datetime.fromisoformat(
+                            queue_context.schedule_context.start_local_iso
+                        ).timestamp()
+                        if (
+                            block_start_ts > deps.now()
+                            and channel.archetype_policy.for_archetype(
+                                Archetype.BLOCK_INTRO
+                            ).enabled
+                        ):
+                            LOGGER.info(
+                                "[schedule] Current track crosses upcoming block '%s' start (%s); deferring regular segment to block_intro.",
+                                queue_context.schedule_context.section_label,
+                                queue_context.schedule_context.start_local_iso,
+                            )
+                            return HostCycleResult(
+                                status="skipped",
+                                reason="deferring to upcoming block intro",
+                                station=args.station,
+                                channel=channel.key,
+                                current_track=playback.current_track,
+                                next_track=queue_context.next_track,
+                            )
+                        # Start-window context alone must never cause a late intro
+                        # after the first boundary has already passed.
                         queue_context = replace(
                             queue_context,
                             schedule_context=replace(
@@ -1325,6 +1411,13 @@ class HostOrchestratorRuntime:
                         forced_track_focus=forced_track_focus,
                         locale=channel.locale,
                         archetype_policy=channel.archetype_policy,
+                        edit_deadline_ts=(
+                            cycle_ts
+                            + playback.current_remaining
+                            - OPTIONAL_EDIT_MIN_REMAINING_SECONDS
+                            if intro_plan is None
+                            else None
+                        ),
                     ),
                     protected_texts=protected_texts,
                 )
@@ -1446,20 +1539,34 @@ class HostOrchestratorRuntime:
                     assets=assets,
                 )
 
-            publish_result = deps.publish_segment(
-                args=args,
-                runtime=runtime,
-                playback=playback,
-                queue_context=queue_context,
-                generation_context=generation_context,
-                archetype_used=archetype_used,
-                segment_title=segment_title,
-                news_segment=news_segment,
-                script_text=assets.story_text,
-                assets=assets,
-                state=state,
-                rng=rng,
-            )
+            try:
+                publish_result = deps.publish_segment(
+                    args=args,
+                    runtime=runtime,
+                    playback=playback,
+                    queue_context=queue_context,
+                    generation_context=generation_context,
+                    archetype_used=archetype_used,
+                    segment_title=segment_title,
+                    news_segment=news_segment,
+                    script_text=assets.story_text,
+                    assets=assets,
+                    state=state,
+                    rng=rng,
+                )
+            except SegmentWindowExpired as exc:
+                return HostCycleResult(
+                    status="skipped",
+                    reason=str(exc),
+                    station=args.station,
+                    channel=channel.key,
+                    current_track=playback.current_track,
+                    next_track=queue_context.next_track,
+                    selected_archetype=generation_context.selected_archetype,
+                    used_archetype=archetype_used,
+                    segment_title=segment_title,
+                    assets=assets,
+                )
             return HostCycleResult(
                 status="published",
                 reason=None,

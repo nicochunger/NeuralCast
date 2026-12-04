@@ -1,4 +1,4 @@
-"""Unit tests for validated and inheritable host archetype policies."""
+"""Unit tests for validated host archetype policies."""
 
 from __future__ import annotations
 
@@ -13,20 +13,44 @@ from neuralcast.pipelines.host_orchestrator.archetype_policies import (
 from neuralcast.pipelines.host_orchestrator.models import Archetype
 
 
-def test_profile_inheritance_preserves_station_archetype_disables() -> None:
+def test_flat_profiles_expose_frequent_normal_and_relaxed() -> None:
     registry = load_archetype_policy_registry()
-    neuralcast = registry.profiles["neuralcast"]
+    assert list(registry.profiles) == ["frequent", "normal", "relaxed"]
 
-    assert Archetype.DEEP_DIVE in neuralcast.disabled_archetypes
-    assert Archetype.CONCERT_CHECK in neuralcast.disabled_archetypes
-    assert Archetype.NEWS not in neuralcast.disabled_archetypes
+    normal = registry.profiles["normal"]
+    assert normal.cadence.wait_range_songs == (4, 8)
+    assert normal.cadence.speak_deadline_minutes == 75
+    assert normal.cadence.cooldown_multiplier == 1.5
+    assert not normal.disabled_archetypes
+
+    relaxed = registry.profiles["relaxed"]
+    assert Archetype.DEEP_DIVE in relaxed.disabled_archetypes
+    assert Archetype.CONCERT_CHECK in relaxed.disabled_archetypes
+    assert Archetype.NEWS not in relaxed.disabled_archetypes
+
+
+def test_extends_is_rejected_in_flat_profile_config(tmp_path) -> None:
+    payload = json.loads(ARCHETYPE_POLICY_CONFIG_PATH.read_text(encoding="utf-8"))
+    payload["profiles"]["custom"] = {
+        "extends": "relaxed",
+        "cadence": {
+            "wait_range_songs": [4, 8],
+            "speak_deadline_minutes": 75,
+            "cooldown_multiplier": 1.5,
+        },
+    }
+    path = tmp_path / "archetype_profiles.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="unknown fields: extends"):
+        load_archetype_policy_registry(path)
 
 
 def test_list_overrides_are_validated_and_do_not_mutate_parent() -> None:
     registry = load_archetype_policy_registry()
-    parent = registry.profiles["neuralforge"]
+    parent = registry.profiles["frequent"]
     resolved = registry.resolve(
-        "neuralforge",
+        "frequent",
         {
             "news": {
                 "news": {
@@ -55,7 +79,7 @@ def test_list_overrides_are_validated_and_do_not_mutate_parent() -> None:
 
 def test_unknown_override_identifier_fails_fast(tmp_path) -> None:
     payload = json.loads(ARCHETYPE_POLICY_CONFIG_PATH.read_text(encoding="utf-8"))
-    payload["profiles"]["neuralforge"]["archetype_overrides"] = {
+    payload["profiles"]["frequent"]["archetype_overrides"] = {
         "news": {"news": {"topics": {"remove": ["unknown_topic"]}}}
     }
     path = tmp_path / "archetype_profiles.json"

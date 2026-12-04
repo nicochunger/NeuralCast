@@ -53,7 +53,11 @@ from .spontaneity import (
     recent_scripts_for_prompt,
 )
 from .structured_output import parse_structured_script_and_meta, parse_timestamp
-from .text_generation import gemini_generate_text
+from .text_generation import (
+    DEFAULT_HOST_THINKING_LEVEL,
+    SPONTANEITY_GEMINI_TEXT_MODEL,
+    gemini_generate_text,
+)
 from .utils import now_ts, run_with_retries
 
 
@@ -397,6 +401,7 @@ def generate_archetype_script(
     locale: Optional[HostLocale] = None,
     archetype_policy: Optional[ResolvedArchetypeProfile] = None,
     recent_tracks: Sequence[QueueTrack] = (),
+    edit_deadline_ts: Optional[float] = None,
 ) -> Tuple[str, GeneratedSegmentMetadata, Archetype]:
     """Generate script and structured presentation metadata.
 
@@ -459,6 +464,11 @@ def generate_archetype_script(
             temperature if temperature_override is None else temperature_override
         )
         call_top_p = top_p if top_p_override is None else top_p_override
+        extra_kwargs = (
+            {"model": SPONTANEITY_GEMINI_TEXT_MODEL}
+            if archetype == Archetype.ULTRA_MINIMAL
+            else {}
+        )
         return run_with_retries(
             label=label,
             func=lambda: gemini_generate_text(
@@ -467,6 +477,7 @@ def generate_archetype_script(
                 temperature=call_temperature,
                 top_p=call_top_p,
                 with_search=with_search,
+                **extra_kwargs,
             ),
         )
 
@@ -528,6 +539,11 @@ def generate_archetype_script(
         except ValueError:
             return draft, metadata, used_archetype
         callback_now = now_ts()
+        if edit_deadline_ts is not None and callback_now >= edit_deadline_ts:
+            LOGGER.info(
+                "[generation] Skipping optional edit pass: remaining track time is tight"
+            )
+            return draft, metadata, used_archetype
         callback_memory = select_callback(
             state,
             {"draft": draft, "locale": locale.tag, "archetype": used_archetype.value},
@@ -560,6 +576,8 @@ def generate_archetype_script(
                 temperature=min(temperature, 0.65),
                 top_p=top_p,
                 with_search=False,
+                model=SPONTANEITY_GEMINI_TEXT_MODEL,
+                thinking_level=DEFAULT_HOST_THINKING_LEVEL,
             )
             result = apply_callback_edit(draft, edited, protected_texts=protected_texts)
         except Exception as exc:  # Optional editing must not lose a usable draft.

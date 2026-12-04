@@ -12,6 +12,10 @@ from .memory import apply_callback_edit, callback_word_budget
 from .models import Archetype, StationPersonality
 from .speech import validate_speech_transcript
 from .spontaneity import ConversationalAllowance
+from .text_generation import (
+    DEFAULT_HOST_THINKING_LEVEL,
+    SPONTANEITY_GEMINI_TEXT_MODEL,
+)
 
 EDITOR_ARCHETYPES = frozenset(
     {
@@ -171,6 +175,8 @@ def edit_conversational_draft(
             temperature=0.8,
             top_p=0.95,
             with_search=False,
+            model=SPONTANEITY_GEMINI_TEXT_MODEL,
+            thinking_level=DEFAULT_HOST_THINKING_LEVEL,
         )
         if edited.strip() == "NO_ASIDE":
             LOGGER.info("[spontaneity] Editor omitted remark; keeping original draft")

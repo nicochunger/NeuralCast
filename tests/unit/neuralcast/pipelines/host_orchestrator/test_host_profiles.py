@@ -17,12 +17,18 @@ from neuralcast.pipelines.host_orchestrator.state import (
 )
 
 
-def test_profile_inheritance_combines_cadence_and_archetypes(tmp_path):
+def test_profile_combines_cadence_and_archetype_overrides(tmp_path):
     payload = json.loads(archetype_policies.ARCHETYPE_POLICY_CONFIG_PATH.read_text())
     payload["profiles"]["custom_station"] = {
-        "extends": "relaxed",
-        "cadence": {"wait_range_songs": [4, 8]},
-        "archetype_overrides": {"news": {"enabled": False}},
+        "cadence": {
+            "wait_range_songs": [4, 8],
+            "speak_deadline_minutes": 120,
+            "cooldown_multiplier": 2.0,
+        },
+        "archetype_overrides": {
+            "news": {"enabled": False},
+            "deep_dive": {"enabled": False},
+        },
     }
     path = tmp_path / "profiles.json"
     path.write_text(json.dumps(payload))
@@ -50,7 +56,14 @@ def test_profile_inheritance_combines_cadence_and_archetypes(tmp_path):
 )
 def test_invalid_cadence_fails_fast(tmp_path, cadence):
     payload = json.loads(archetype_policies.ARCHETYPE_POLICY_CONFIG_PATH.read_text())
-    payload["profiles"]["invalid"] = {"extends": "base", "cadence": cadence}
+    payload["profiles"]["invalid"] = {
+        "cadence": {
+            "wait_range_songs": [2, 5],
+            "speak_deadline_minutes": 45,
+            "cooldown_multiplier": 1.0,
+            **cadence,
+        }
+    }
     path = tmp_path / "profiles.json"
     path.write_text(json.dumps(payload))
     with pytest.raises(ValueError):
@@ -76,12 +89,12 @@ def test_profile_and_channel_changes_reload_in_same_process(tmp_path, monkeypatc
     assert second.archetype_policy.cadence.wait_range_songs == (2, 5)
     assert not second.archetype_policy.disabled_archetypes
     policies = json.loads(policy_path.read_text())
-    policies["profiles"]["frequent"]["cadence"] = {"wait_range_songs": [3, 6]}
+    policies["profiles"]["frequent"]["cadence"]["wait_range_songs"] = [3, 6]
     policy_path.write_text(json.dumps(policies))
     third = channels.resolve_host_channel(channel_key="neuralcast-es")
     assert third.archetype_policy.cadence.wait_range_songs == (3, 6)
     assert first.archetype_policy.cadence.wait_range_songs == (7, 12)
-    policies["profiles"]["frequent"]["cadence"] = {"wait_range_songs": [6, 3]}
+    policies["profiles"]["frequent"]["cadence"]["wait_range_songs"] = [6, 3]
     policy_path.write_text(json.dumps(policies))
     with pytest.raises(ValueError):
         channels.resolve_host_channel(channel_key="neuralcast-es")

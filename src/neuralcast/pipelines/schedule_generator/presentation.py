@@ -102,13 +102,20 @@ def _generate_copy(units: Sequence[Mapping[str, Any]]) -> Mapping[str, Any]:
 
         prompt = _build_prompt(units)
         client = genai.Client(api_key=os.environ["GEMINI_API_KEY"])
+        model_name = os.getenv("SCHEDULE_PRESENTATION_MODEL", DEFAULT_GEMINI_TEXT_MODEL)
+        config_kwargs: dict[str, Any] = {
+            "response_mime_type": "application/json",
+        }
+        if model_name.removeprefix("models/").startswith(("gemini-3.8-", "gemini-4-")):
+            config_kwargs["thinking_config"] = types.ThinkingConfig(
+                thinking_level="LOW"
+            )
+        else:
+            config_kwargs["temperature"] = 0.4
         response = client.models.generate_content(
-            model=os.getenv("SCHEDULE_PRESENTATION_MODEL", DEFAULT_GEMINI_TEXT_MODEL),
+            model=model_name,
             contents=prompt,
-            config=types.GenerateContentConfig(
-                response_mime_type="application/json",
-                temperature=0.4,
-            ),
+            config=types.GenerateContentConfig(**config_kwargs),
         )
         parsed = json.loads(response.text or "{}")
         return parsed if isinstance(parsed, Mapping) else {}

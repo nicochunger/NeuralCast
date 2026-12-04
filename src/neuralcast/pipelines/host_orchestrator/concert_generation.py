@@ -31,7 +31,7 @@ from .models import (
 from .prompts import build_prompt, build_system_prompt
 from .script_processing import cleanup_generated_script
 from .structured_output import parse_structured_script_and_meta, parse_timestamp
-from .text_generation import gemini_generate_text
+from .text_generation import SPONTANEITY_GEMINI_TEXT_MODEL, gemini_generate_text
 from .utils import run_with_retries
 
 
@@ -102,7 +102,7 @@ def attempt_concert_repair(
     archetype_policy: Optional[ResolvedArchetypeProfile] = None,
 ) -> str:
     locale = _resolved_locale(locale)
-    profile = archetype_policy or get_archetype_policy_registry().profiles["base"]
+    profile = archetype_policy or get_archetype_policy_registry().default_profile
     concert_policy = profile.for_archetype(Archetype.CONCERT_CHECK).concert_check
     if concert_policy is None:
         raise ValueError("The concert_check archetype requires a concert policy.")
@@ -123,6 +123,7 @@ def attempt_concert_repair(
         temperature=temperature,
         top_p=top_p,
         with_search=False,
+        model=SPONTANEITY_GEMINI_TEXT_MODEL,
     )
 
 
@@ -137,7 +138,7 @@ def normalize_concert_country(
     value: str,
     archetype_policy: Optional[ResolvedArchetypeProfile] = None,
 ) -> Optional[str]:
-    profile = archetype_policy or get_archetype_policy_registry().profiles["base"]
+    profile = archetype_policy or get_archetype_policy_registry().default_profile
     normalized = normalize_ascii_for_match(value)
     for code, country in profile.concert_countries.items():
         if normalized == normalize_ascii_for_match(code):
@@ -188,7 +189,7 @@ def validate_concert_segment(
     allowed_country_codes: Optional[Sequence[str]] = None,
     archetype_policy: Optional[ResolvedArchetypeProfile] = None,
 ) -> Tuple[bool, str]:
-    profile = archetype_policy or get_archetype_policy_registry().profiles["base"]
+    profile = archetype_policy or get_archetype_policy_registry().default_profile
     if allowed_country_codes is None:
         concert_policy = profile.for_archetype(Archetype.CONCERT_CHECK).concert_check
         assert concert_policy is not None
@@ -243,7 +244,7 @@ def _generate_concert_check_script(
     locale = _resolved_locale(prompt_kwargs.get("locale"))
     profile: ResolvedArchetypeProfile = prompt_kwargs.get(
         "archetype_policy"
-    ) or get_archetype_policy_registry().profiles["base"]
+    ) or get_archetype_policy_registry().default_profile
     concert_policy = profile.for_archetype(Archetype.CONCERT_CHECK).concert_check
     search_enabled = profile.for_archetype(
         Archetype.CONCERT_CHECK

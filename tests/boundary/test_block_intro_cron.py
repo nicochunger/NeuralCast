@@ -338,3 +338,28 @@ def test_small_queue_drift_during_upload_keeps_original_boundary(scenario):
     assert cycle().status == "published"
     assert len(calls) == 1
     assert len(client.commands) == 1
+
+
+def test_long_track_crossing_upcoming_block_start_defers_regular_segment(scenario):
+    client, calls, cycle, state, _, _ = scenario
+    # A 25-minute track starts before the 10-minute lookahead window and ends
+    # after the scheduled block start. Normal cadence must leave that boundary
+    # free for the upcoming block_intro instead of stacking two segments.
+    client.now = START - 24 * 60
+    client.current = row("epic", START - 25 * 60)
+    client.remaining = 25 * 60
+    client.queue = [row("first_in_block", START + 60)]
+    deferred = cycle(normal=True)
+    assert deferred.status == "skipped"
+    assert deferred.reason == "deferring to upcoming block intro"
+    assert not calls
+    assert not client.commands
+
+    # Once inside the 10-minute lookahead window, block_intro takes the slot.
+    client.now = START - 9 * 60
+    client.remaining = 10 * 60
+    published = cycle(normal=True)
+    assert published.status == "published"
+    assert len(calls) == 1
+    assert calls[0]["archetype"] == Archetype.BLOCK_INTRO
+    assert len(client.commands) == 1

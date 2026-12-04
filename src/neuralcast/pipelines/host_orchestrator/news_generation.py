@@ -28,7 +28,7 @@ from .prompts import build_prompt, build_system_prompt
 from .script_processing import cleanup_generated_script
 from .state import build_news_dedup_key, prune_news_history
 from .structured_output import parse_structured_script_and_meta, parse_timestamp
-from .text_generation import gemini_generate_text
+from .text_generation import SPONTANEITY_GEMINI_TEXT_MODEL, gemini_generate_text
 from .utils import now_ts, run_with_retries
 
 
@@ -109,6 +109,7 @@ def attempt_news_repair(
         temperature=temperature,
         top_p=top_p,
         with_search=False,
+        model=SPONTANEITY_GEMINI_TEXT_MODEL,
     )
 
 
@@ -128,7 +129,7 @@ def validate_news_freshness_and_dedup(
     if effective_max_age is None:
         base_news = (
             get_archetype_policy_registry()
-            .profiles["base"]
+            .default_profile
             .for_archetype(Archetype.NEWS)
             .news
         )
@@ -164,7 +165,7 @@ def pick_news_topics(
     if topic_ids is None:
         base_news = (
             get_archetype_policy_registry()
-            .profiles["base"]
+            .default_profile
             .for_archetype(Archetype.NEWS)
             .news
         )
@@ -194,7 +195,7 @@ def _generate_news_script(
     locale = _resolved_locale(prompt_kwargs.get("locale"))
     profile: ResolvedArchetypeProfile = prompt_kwargs.get(
         "archetype_policy"
-    ) or get_archetype_policy_registry().profiles["base"]
+    ) or get_archetype_policy_registry().default_profile
     news_policy = profile.for_archetype(Archetype.NEWS).news
     search_enabled = profile.for_archetype(Archetype.NEWS).search_enabled
     if news_policy is None:

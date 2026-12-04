@@ -264,13 +264,19 @@ def gemini_text_completion(prompt: str, model: Optional[str] = None) -> str:
             "Gemini client is not installed. Install with: pip install google-genai"
         ) from exc
 
+    resolved_model = model or _DEFAULT_GEMINI_TEXT_MODEL
     grounding_tool = types.Tool(google_search=types.GoogleSearch())
-    config = types.GenerateContentConfig(
-        tools=[grounding_tool],
-        automatic_function_calling=types.AutomaticFunctionCallingConfig(disable=True),
-    )
+    config_kwargs = {
+        "tools": [grounding_tool],
+        "automatic_function_calling": types.AutomaticFunctionCallingConfig(
+            disable=True
+        ),
+    }
+    if resolved_model.removeprefix("models/").startswith(("gemini-3.8-", "gemini-4-")):
+        config_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level="LOW")
+    config = types.GenerateContentConfig(**config_kwargs)
     response = client.models.generate_content(
-        model=(model or _DEFAULT_GEMINI_TEXT_MODEL),
+        model=resolved_model,
         contents=prompt,
         config=config,
     )

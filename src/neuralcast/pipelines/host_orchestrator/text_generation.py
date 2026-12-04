@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from neuralcast.services.ai_client import (
     DEFAULT_GEMINI_TEXT_MODEL,
@@ -10,6 +10,65 @@ from neuralcast.services.ai_client import (
 )
 
 from .config import LOGGER
+
+DEFAULT_HOST_THINKING_LEVEL = "LOW"
+SPONTANEITY_GEMINI_TEXT_MODEL = "gemini-4-hydrogen"
+FALLBACK_GEMINI_TEXT_MODEL = SPONTANEITY_GEMINI_TEXT_MODEL
+HOST_GEMINI_TIMEOUT_MS = 60_000
+_FALLBACK_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
+_FALLBACK_STATUS_NAMES = frozenset(
+    {"DEADLINE_EXCEEDED", "UNAVAILABLE", "INTERNAL", "RESOURCE_EXHAUSTED"}
+)
+
+
+def _should_fallback_model(exc: Exception) -> bool:
+    if isinstance(exc, (TimeoutError, ConnectionError)):
+        return True
+    code = getattr(exc, "code", None) or getattr(exc, "status_code", None)
+    if isinstance(code, int):
+        return code in _FALLBACK_STATUS_CODES
+    status = str(getattr(exc, "status", "") or "").upper()
+    if status in _FALLBACK_STATUS_NAMES:
+        return True
+    name = type(exc).__name__.lower()
+    return "timeout" in name or name == "servererror"
+
+
+def _build_generate_content_config(
+    types: Any,
+    *,
+    model: str,
+    system_prompt: str,
+    temperature: float,
+    top_p: float,
+    with_search: bool,
+    thinking_level: Optional[str],
+    timeout_ms: Optional[int],
+) -> Any:
+    config_kwargs: Dict[str, Any] = {
+        "system_instruction": system_prompt,
+        # Google Search is server-side grounding, not a Python callable tool.
+        "automatic_function_calling": types.AutomaticFunctionCallingConfig(
+            disable=True
+        ),
+    }
+    if timeout_ms is not None:
+        config_kwargs["http_options"] = types.HttpOptions(timeout=timeout_ms)
+    is_modern_gemini = model.removeprefix("models/").startswith(
+        ("gemini-3.8-", "gemini-4-")
+    )
+    if not is_modern_gemini:
+        config_kwargs["temperature"] = temperature
+        config_kwargs["top_p"] = top_p
+    elif thinking_level:
+        config_kwargs["thinking_config"] = types.ThinkingConfig(
+            thinking_level=thinking_level
+        )
+    if with_search:
+        # Explicit Google Search grounding for research-backed generations.
+        grounding_tool = types.Tool(google_search=types.GoogleSearch())
+        config_kwargs["tools"] = [grounding_tool]
+    return types.GenerateContentConfig(**config_kwargs)
 
 
 def gemini_generate_text(
@@ -19,6 +78,9 @@ def gemini_generate_text(
     top_p: float,
     with_search: bool,
     model: str = DEFAULT_GEMINI_TEXT_MODEL,
+    thinking_level: Optional[str] = DEFAULT_HOST_THINKING_LEVEL,
+    timeout_ms: Optional[int] = HOST_GEMINI_TIMEOUT_MS,
+    fallback_model: Optional[str] = FALLBACK_GEMINI_TEXT_MODEL,
 ) -> str:
     client = get_gemini_client()
     try:
@@ -28,26 +90,39 @@ def gemini_generate_text(
             "Gemini client is not installed. Install with: pip install google-genai"
         ) from exc
 
-    config_kwargs: Dict[str, Any] = {
-        "system_instruction": system_prompt,
-        # Google Search is server-side grounding, not a Python callable tool.
-        "automatic_function_calling": types.AutomaticFunctionCallingConfig(
-            disable=True
-        ),
-    }
-    if not model.removeprefix("models/").startswith(("gemini-3.8-", "gemini-4-")):
-        config_kwargs["temperature"] = temperature
-        config_kwargs["top_p"] = top_p
-    if with_search:
-        # Explicit Google Search grounding for research-backed generations.
-        grounding_tool = types.Tool(google_search=types.GoogleSearch())
-        config_kwargs["tools"] = [grounding_tool]
+    def _call_model(target_model: str) -> Any:
+        return client.models.generate_content(
+            model=target_model,
+            contents=prompt,
+            config=_build_generate_content_config(
+                types,
+                model=target_model,
+                system_prompt=system_prompt,
+                temperature=temperature,
+                top_p=top_p,
+                with_search=with_search,
+                thinking_level=thinking_level,
+                timeout_ms=timeout_ms,
+            ),
+        )
 
-    response = client.models.generate_content(
-        model=model,
-        contents=prompt,
-        config=types.GenerateContentConfig(**config_kwargs),
-    )
+    try:
+        response = _call_model(model)
+    except Exception as exc:  # noqa: BLE001
+        resolved_fallback = (fallback_model or "").strip()
+        same_model = resolved_fallback.removeprefix("models/") == model.removeprefix(
+            "models/"
+        )
+        if not resolved_fallback or same_model or not _should_fallback_model(exc):
+            raise
+        LOGGER.warning(
+            "[gemini] Primary model %s failed (%s: %s); falling back to %s.",
+            model,
+            type(exc).__name__,
+            exc,
+            resolved_fallback,
+        )
+        response = _call_model(resolved_fallback)
     text = (response.text or "").strip()
     if with_search and text == "NO_SCRIPT":
         try:
@@ -84,4 +159,10 @@ def gemini_generate_text(
     return text
 
 
-__all__ = ["gemini_generate_text"]
+__all__ = [
+    "DEFAULT_HOST_THINKING_LEVEL",
+    "FALLBACK_GEMINI_TEXT_MODEL",
+    "HOST_GEMINI_TIMEOUT_MS",
+    "SPONTANEITY_GEMINI_TEXT_MODEL",
+    "gemini_generate_text",
+]

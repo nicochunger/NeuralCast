@@ -1,4 +1,4 @@
-"""Validated, inheritable archetype policies for host broadcast channels."""
+"""Validated flat archetype policies for host broadcast channels."""
 
 from __future__ import annotations
 
@@ -124,6 +124,10 @@ class ArchetypePolicyRegistry:
     news_topics: Mapping[str, NewsTopicDefinition]
     concert_countries: Mapping[str, ConcertCountryDefinition]
 
+    @property
+    def default_profile(self) -> ResolvedArchetypeProfile:
+        return self.profiles.get("frequent") or next(iter(self.profiles.values()))
+
     def resolve(
         self,
         profile_name: str,
@@ -184,19 +188,12 @@ def _require_int(value: Any, context: str, *, minimum: int = 0) -> int:
     return int(parsed)
 
 
-def _parse_cadence(raw: Any, parent: HostCadence | None, context: str) -> HostCadence:
+def _parse_cadence(raw: Any, context: str) -> HostCadence:
     values = dict(_require_mapping(raw, context))
     allowed = {"wait_range_songs", "speak_deadline_minutes", "cooldown_multiplier"}
     unknown = set(values) - allowed
     if unknown:
         raise ValueError(f"{context} has unknown fields: {', '.join(sorted(unknown))}.")
-    if parent is not None:
-        values = {
-            "wait_range_songs": parent.wait_range_songs,
-            "speak_deadline_minutes": parent.speak_deadline_minutes,
-            "cooldown_multiplier": parent.cooldown_multiplier,
-            **values,
-        }
     if set(values) != allowed:
         raise ValueError(f"{context} must define {', '.join(sorted(allowed))}.")
     bounds = values["wait_range_songs"]
@@ -684,71 +681,46 @@ def load_archetype_policy_registry(
         raise ValueError("Archetype policy configuration version must be 1.")
     topics = _parse_news_topics(root.get("news_topics"))
     countries = _parse_concert_countries(root.get("concert_countries"))
-    profiles_raw = _require_mapping(root.get("profiles"), "profiles")
-    resolved: dict[str, ResolvedArchetypeProfile] = {}
-    resolving: set[str] = set()
 
-    def resolve_profile(name: str) -> ResolvedArchetypeProfile:
-        if name in resolved:
-            return resolved[name]
-        if name in resolving:
-            raise ValueError(f"Archetype profile inheritance cycle includes '{name}'.")
+    base_archetypes_raw = _require_mapping(root.get("archetypes"), "archetypes")
+    base_archetypes: dict[Archetype, ArchetypePolicy] = {}
+    for archetype_raw, policy_raw in base_archetypes_raw.items():
         try:
-            raw = _require_mapping(profiles_raw[name], f"profile '{name}'")
-        except KeyError as exc:
-            raise ValueError(f"Unknown parent archetype profile '{name}'.") from exc
-        unknown_profile_keys = sorted(
-            set(raw) - {"extends", "archetypes", "archetype_overrides", "cadence"}
+            archetype = Archetype(str(archetype_raw))
+        except ValueError as exc:
+            raise ValueError(
+                f"archetypes references unknown archetype '{archetype_raw}'."
+            ) from exc
+        base_archetypes[archetype] = _parse_archetype_policy(
+            archetype,
+            policy_raw,
+            topics,
+            countries,
+            f"archetypes.{archetype.value}",
         )
+    missing = sorted(
+        archetype.value for archetype in Archetype if archetype not in base_archetypes
+    )
+    if missing:
+        raise ValueError(
+            f"archetypes is missing definitions for: {', '.join(missing)}."
+        )
+
+    profiles_raw = _require_mapping(root.get("profiles"), "profiles")
+    if not profiles_raw:
+        raise ValueError("profiles must define at least one profile.")
+
+    resolved: dict[str, ResolvedArchetypeProfile] = {}
+    for raw_name, profile_obj in profiles_raw.items():
+        name = str(raw_name)
+        raw = _require_mapping(profile_obj, f"profile '{name}'")
+        unknown_profile_keys = sorted(set(raw) - {"cadence", "archetype_overrides"})
         if unknown_profile_keys:
             raise ValueError(
                 f"profile '{name}' has unknown fields: {', '.join(unknown_profile_keys)}."
             )
-        resolving.add(name)
-        parent_name = str(raw.get("extends") or "").strip()
-        if parent_name:
-            parent = resolve_profile(parent_name)
-            archetypes = dict(parent.archetypes)
-            cadence = parent.cadence
-        else:
-            cadence = _parse_cadence(
-                raw.get("cadence"), None, f"profile '{name}'.cadence"
-            )
-            archetypes_raw = _require_mapping(
-                raw.get("archetypes"), f"profile '{name}'.archetypes"
-            )
-            archetypes = {}
-            for archetype_raw, policy_raw in archetypes_raw.items():
-                try:
-                    archetype = Archetype(str(archetype_raw))
-                except ValueError as exc:
-                    raise ValueError(
-                        f"profile '{name}' references unknown archetype '{archetype_raw}'."
-                    ) from exc
-                archetypes[archetype] = _parse_archetype_policy(
-                    archetype,
-                    policy_raw,
-                    topics,
-                    countries,
-                    f"profile '{name}'.archetypes.{archetype.value}",
-                )
-            missing = sorted(
-                archetype.value
-                for archetype in Archetype
-                if archetype not in archetypes
-            )
-            if missing:
-                raise ValueError(
-                    f"root profile '{name}' is missing archetypes: {', '.join(missing)}."
-                )
-        if "archetypes" in raw and parent_name:
-            raise ValueError(
-                f"profile '{name}' must use archetype_overrides when it extends another profile."
-            )
-        if parent_name and "cadence" in raw:
-            cadence = _parse_cadence(
-                raw["cadence"], cadence, f"profile '{name}'.cadence"
-            )
+        cadence = _parse_cadence(raw.get("cadence"), f"profile '{name}'.cadence")
+        archetypes = dict(base_archetypes)
         if "archetype_overrides" in raw:
             archetypes = _apply_archetype_overrides(
                 archetypes,
@@ -761,19 +733,13 @@ def load_archetype_policy_registry(
             policy.enabled and policy.automatic for policy in archetypes.values()
         ):
             raise ValueError(f"profile '{name}' has no enabled automatic archetypes.")
-        resolving.remove(name)
-        profile = ResolvedArchetypeProfile(
+        resolved[name] = ResolvedArchetypeProfile(
             name=name,
             archetypes=MappingProxyType(archetypes),
             news_topics=topics,
             concert_countries=countries,
             cadence=cadence,
         )
-        resolved[name] = profile
-        return profile
-
-    for profile_name in profiles_raw:
-        resolve_profile(str(profile_name))
 
     return ArchetypePolicyRegistry(
         profiles=MappingProxyType(resolved),

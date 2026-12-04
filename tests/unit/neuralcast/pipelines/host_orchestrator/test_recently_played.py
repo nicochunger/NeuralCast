@@ -80,12 +80,12 @@ def test_recap_requires_both_cadence_gap_and_verified_history(
 def test_channel_override_inherits_and_can_raise_gap():
     registry = load_archetype_policy_registry()
     profile = registry.resolve(
-        "neuralforge",
+        "frequent",
         {"recently_played": {"min_songs_since_host": 6}},
         resolved_name="test",
     )
     assert (
-        registry.profiles["base"]
+        registry.default_profile
         .for_archetype(Archetype.RECENTLY_PLAYED)
         .min_songs_since_host
         == 4
@@ -98,7 +98,7 @@ def test_channel_override_inherits_and_can_raise_gap():
     )
     with pytest.raises(ValueError):
         registry.resolve(
-            "neuralforge",
+            "frequent",
             {"recently_played": {"min_songs_since_host": -1}},
             resolved_name="bad",
         )
@@ -178,19 +178,19 @@ def test_previous_forward_tease_blocks_only_automatic_recap(previous, eligible):
 def test_previous_tease_condition_is_inherited_and_validated():
     registry = load_archetype_policy_registry()
     assert (
-        not registry.profiles["neuralforge"]
+        not registry.profiles["frequent"]
         .for_archetype(Archetype.RECENTLY_PLAYED)
         .allow_after_up_next_tease
     )
     profile = registry.resolve(
-        "neuralforge",
+        "frequent",
         {"recently_played": {"allow_after_up_next_tease": True}},
         resolved_name="test",
     )
     assert profile.for_archetype(Archetype.RECENTLY_PLAYED).allow_after_up_next_tease
     with pytest.raises(ValueError):
         registry.resolve(
-            "neuralforge",
+            "frequent",
             {"recently_played": {"allow_after_up_next_tease": "false"}},
             resolved_name="bad",
         )

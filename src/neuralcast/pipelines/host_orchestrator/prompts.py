@@ -918,7 +918,7 @@ def build_prompt(
     spontaneity_guidance: str = "",
 ) -> str:
     locale = _resolved_locale(locale)
-    profile = archetype_policy or get_archetype_policy_registry().profiles["base"]
+    profile = archetype_policy or get_archetype_policy_registry().default_profile
     if archetype == Archetype.NEWS:
         now_utc = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
         news_policy = profile.for_archetype(Archetype.NEWS).news

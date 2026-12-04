@@ -116,7 +116,7 @@ def _serialize_channel(
 
 def _serialize_profiles(policy_registry: ArchetypePolicyRegistry) -> list[dict[str, Any]]:
     profiles = []
-    for profile_id in sorted(policy_registry.profiles):
+    for profile_id in policy_registry.profiles:
         resolved = policy_registry.resolve(profile_id)
         enabled_auto = [
             arch.value

@@ -44,8 +44,13 @@
         "new_section": "nueva sección",
         "music": "música",
         "and": "y",
-        "fallback_current_next": ["Recien sono {current_title}; ahora sigue {next_artist} con {next_title}.", "Venimos de {current_artist} con {current_title}; ahora entra {next_artist} con {next_title}."],
-        "fallback_next": ["Ahora sigue {next_artist} con {next_title}."],
+        "fallback_current_next": [
+          "Recien sono {current_title}; ahora sigue {next_artist} con {next_title}.",
+          "Venimos de {current_artist} con {current_title}; ahora entra {next_artist} con {next_title}."
+        ],
+        "fallback_next": [
+          "Ahora sigue {next_artist} con {next_title}."
+        ],
         "fallback_music": "Seguimos con musica."
       },
       "schedule": {
@@ -80,8 +85,13 @@
         "new_section": "new section",
         "music": "music",
         "and": "and",
-        "fallback_current_next": ["That was {current_title}; now here’s {next_artist} with {next_title}.", "We’ve just heard {current_artist} with {current_title}; next up is {next_artist} with {next_title}."],
-        "fallback_next": ["Next up is {next_artist} with {next_title}."],
+        "fallback_current_next": [
+          "That was {current_title}; now here’s {next_artist} with {next_title}.",
+          "We’ve just heard {current_artist} with {current_title}; next up is {next_artist} with {next_title}."
+        ],
+        "fallback_next": [
+          "Next up is {next_artist} with {next_title}."
+        ],
         "fallback_music": "Let’s get back to the music."
       },
       "schedule": {
@@ -117,8 +127,13 @@
         "new_section": "nouvelle section",
         "music": "musique",
         "and": "et",
-        "fallback_current_next": ["C'était {current_title} ; maintenant, {next_artist} avec {next_title}.", "On vient d'écouter {current_artist} avec {current_title} ; à suivre, {next_artist} avec {next_title}."],
-        "fallback_next": ["À suivre, {next_artist} avec {next_title}."],
+        "fallback_current_next": [
+          "C'était {current_title} ; maintenant, {next_artist} avec {next_title}.",
+          "On vient d'écouter {current_artist} avec {current_title} ; à suivre, {next_artist} avec {next_title}."
+        ],
+        "fallback_next": [
+          "À suivre, {next_artist} avec {next_title}."
+        ],
         "fallback_music": "On continue avec la musique."
       },
       "schedule": {
@@ -171,14 +186,18 @@
         "news": {
           "news": {
             "topics": {
-              "remove": ["argentina_politics_general"]
+              "remove": [
+                "argentina_politics_general"
+              ]
             }
           }
         },
         "concert_check": {
           "concert_check": {
             "countries": {
-              "replace": ["CH"]
+              "replace": [
+                "CH"
+              ]
             }
           }
         }
