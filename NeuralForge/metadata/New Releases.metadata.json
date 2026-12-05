@@ -70,7 +70,7 @@
       "Rank": 649617,
       "ReleaseDate": "2026-11-20T00:00:00+00:00",
       "TrackID": "4407762191",
-      "Validated": false
+      "Validated": true
     },
     "amon amarth|eight legs of thunder|eight legs of thunder|2026": {
       "AlbumType": "single",
@@ -200,13 +200,13 @@
       "TrackID": "4328694952",
       "Validated": true
     },
-    "black forest|nothin to prove|nothin to prove|2026": {
+    "black forest|nothin to prove||2026": {
       "AlbumType": "single",
       "IsSingle": true,
       "Rank": 100000,
       "ReleaseDate": "2026-11-09T00:00:00+00:00",
       "TrackID": "4401107831",
-      "Validated": false
+      "Validated": true
     },
     "brymir|how much is the fish|what we leave behind|2026": {
       "AlbumType": "single",
@@ -446,7 +446,7 @@
       "Rank": 370455,
       "ReleaseDate": "2026-10-23T00:00:00+00:00",
       "TrackID": "4152825132",
-      "Validated": false
+      "Validated": true
     },
     "dragonland|the prophecy unfolds|prophecies|2026": {
       "AlbumType": "single",
@@ -527,6 +527,14 @@
       "ReleaseDate": "2026-10-12T00:00:00+00:00",
       "TrackID": "4335881842",
       "Validated": true
+    },
+    "dynazty|red herring|red herring|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 100000,
+      "ReleaseDate": "2026-12-02T00:00:00+00:00",
+      "TrackID": "4307614832",
+      "Validated": false
     },
     "dynazty|the mission|dark arts|2026": {
       "AlbumType": "single",
@@ -662,7 +670,7 @@
       "Rank": 100000,
       "ReleaseDate": "2026-11-27T00:00:00+00:00",
       "TrackID": "4348183402",
-      "Validated": false
+      "Validated": true
     },
     "firewind|firegod|gods, myths and titans|2026": {
       "AlbumType": "single",
@@ -726,7 +734,7 @@
       "Rank": 100000,
       "ReleaseDate": "2026-11-27T00:00:00+00:00",
       "TrackID": "4375466411",
-      "Validated": false
+      "Validated": true
     },
     "galneryus|break the silence!|a cry from the sky above|2026": {
       "AlbumType": "album",
@@ -782,7 +790,7 @@
       "Rank": 406503,
       "ReleaseDate": "2026-10-16T00:00:00+00:00",
       "TrackID": "4099474141",
-      "Validated": false
+      "Validated": true
     },
     "gloryhammer|ultimate sacrifice|ultimate sacrifice|2026": {
       "AlbumType": "single",
@@ -856,6 +864,14 @@
       "TrackID": "4248080561",
       "Validated": true
     },
+    "hollow ground|homesick for a ghost town|homesick for a ghost town|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 100000,
+      "ReleaseDate": "2026-12-04T00:00:00+00:00",
+      "TrackID": "4415564951",
+      "Validated": false
+    },
     "holy dragons|armada|armada|2026": {
       "AlbumType": "single",
       "IsSingle": true,
@@ -880,6 +896,14 @@
       "TrackID": "4124317051",
       "Validated": true
     },
+    "huey lewis & the news|doing it all for my baby|fore! the good times|2026": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 75933,
+      "ReleaseDate": "2026-09-04T00:00:00+00:00",
+      "TrackID": "4260220091",
+      "Validated": false
+    },
     "huey lewis & the news|the power of love (from \u201cback to the future\u201d soundtrack)|kino & hits - die 40 besten filmsongs|2026": {
       "AlbumType": "album",
       "IsSingle": false,
@@ -887,6 +911,14 @@
       "ReleaseDate": "2026-09-04T00:00:00+00:00",
       "TrackID": "4260220061",
       "Validated": true
+    },
+    "illumishade|heatwave|the river|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 89540,
+      "ReleaseDate": "2026-09-25T00:00:00+00:00",
+      "TrackID": "4271064652",
+      "Validated": false
     },
     "in extremo|sternhagelvoller|sternhagelvoller|2026": {
       "AlbumType": "single",
@@ -943,6 +975,14 @@
       "ReleaseDate": "2026-08-07T00:00:00+00:00",
       "TrackID": "4199070402",
       "Validated": true
+    },
+    "iron savior|deathbringer|deathbringer|2026": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 328713,
+      "ReleaseDate": "2026-11-13T00:00:00+00:00",
+      "TrackID": "4296191622",
+      "Validated": false
     },
     "iron savior|light in the dark|deathbringer|2026": {
       "AlbumType": "single",
@@ -1064,6 +1104,14 @@
       "TrackID": "4274232212",
       "Validated": true
     },
+    "lars eric mattsson|watcha gonna do|spiriting|2026": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 38338,
+      "ReleaseDate": "2026-11-20T00:00:00+00:00",
+      "TrackID": "4386845731",
+      "Validated": false
+    },
     "machine head|sutures|sutures|2026": {
       "AlbumType": "single",
       "IsSingle": true,
@@ -1135,6 +1183,14 @@
       "ReleaseDate": "2026-07-13T00:00:00+00:00",
       "TrackID": "4134857131",
       "Validated": true
+    },
+    "mastodon|supernaut|supernaut|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 682019,
+      "ReleaseDate": "2026-12-03T00:00:00+00:00",
+      "TrackID": "4440689281",
+      "Validated": false
     },
     "moonspell|cross your heart|far from god|2026": {
       "AlbumType": "album",
@@ -1214,7 +1270,7 @@
       "Rank": 119552,
       "ReleaseDate": "2026-08-21T00:00:00+00:00",
       "TrackID": "4021390471",
-      "Validated": false
+      "Validated": true
     },
     "noveria|the only way|becoming after|2026": {
       "AlbumType": "album",
@@ -1312,6 +1368,14 @@
       "TrackID": "4265469182",
       "Validated": true
     },
+    "parius|alchemy|alchestronomy|2026": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 232973,
+      "ReleaseDate": "2026-11-13T00:00:00+00:00",
+      "TrackID": "4247542401",
+      "Validated": false
+    },
     "parius|unbecoming of a gentleman|alchestronomy|2026": {
       "AlbumType": "album",
       "IsSingle": false,
@@ -1319,6 +1383,14 @@
       "ReleaseDate": "2026-11-13T00:00:00+00:00",
       "TrackID": "4247542411",
       "Validated": true
+    },
+    "paul gilbert|three e's for edward (early take)|three e's for edward (early take)|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 100000,
+      "ReleaseDate": "2026-12-01T00:00:00+00:00",
+      "TrackID": "4435822331",
+      "Validated": false
     },
     "polyphia|let there be light|be not afraid|2026": {
       "AlbumType": "album",
@@ -1366,7 +1438,7 @@
       "Rank": 420365,
       "ReleaseDate": "2026-08-21T00:00:00+00:00",
       "TrackID": "4022346971",
-      "Validated": false
+      "Validated": true
     },
     "russian circles|eluvial|eluvial|2026": {
       "AlbumType": "single",
@@ -1406,7 +1478,7 @@
       "Rank": 451107,
       "ReleaseDate": "2026-09-18T00:00:00+00:00",
       "TrackID": "4208206242",
-      "Validated": false
+      "Validated": true
     },
     "saltatio mortis|reckless sailor (black flag rises)|reckless sailor (black flag rises)|2026": {
       "AlbumType": "single",
@@ -1534,7 +1606,7 @@
       "Rank": 112721,
       "ReleaseDate": "2026-11-24T00:00:00+00:00",
       "TrackID": "4382391971",
-      "Validated": false
+      "Validated": true
     },
     "signum regis|back to zero|back to zero|2026": {
       "AlbumType": "album",
@@ -1559,6 +1631,14 @@
       "ReleaseDate": "2026-10-09T00:00:00+00:00",
       "TrackID": "3883906891",
       "Validated": true
+    },
+    "skid row|won't get fooled again|won't get fooled again|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 289437,
+      "ReleaseDate": "2026-10-30T00:00:00+00:00",
+      "TrackID": "4374404931",
+      "Validated": false
     },
     "soilwork|night whispers & shining lights|night whispers & shining lights|2026": {
       "AlbumType": "single",
@@ -1614,7 +1694,7 @@
       "Rank": 404721,
       "ReleaseDate": "2026-11-17T00:00:00+00:00",
       "TrackID": "4401935001",
-      "Validated": false
+      "Validated": true
     },
     "suidakra|dawnbringer|dawnbringer|2026": {
       "AlbumType": "single",
@@ -1622,7 +1702,7 @@
       "Rank": 100000,
       "ReleaseDate": "2026-11-27T00:00:00+00:00",
       "TrackID": "4409178621",
-      "Validated": false
+      "Validated": true
     },
     "swallow the sun|night behind the night (feat. crown lands)|night behind the night (feat. crown lands)|2026": {
       "AlbumType": "single",
@@ -1630,7 +1710,7 @@
       "Rank": 484635,
       "ReleaseDate": "2026-11-19T00:00:00+00:00",
       "TrackID": "4374553171",
-      "Validated": false
+      "Validated": true
     },
     "tarja|sinu elu|sinu elu - single|2026": {
       "AlbumType": "single",
@@ -1767,6 +1847,14 @@
       "ReleaseDate": "2026-09-16T00:00:00+00:00",
       "TrackID": "4293946032",
       "Validated": true
+    },
+    "the halo effect|mechanism of loss|the sum of us|2027": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 100000,
+      "ReleaseDate": "2027-02-19T00:00:00+00:00",
+      "TrackID": "4402256811",
+      "Validated": false
     },
     "the hu|horsemen|hun|2026": {
       "AlbumType": "album",
@@ -1966,7 +2054,7 @@
       "Rank": 488443,
       "ReleaseDate": "2026-11-24T00:00:00+00:00",
       "TrackID": "4361937881",
-      "Validated": false
+      "Validated": true
     },
     "vanishing point|eremition|eremition|2026": {
       "AlbumType": "single",
@@ -1974,7 +2062,7 @@
       "Rank": 11607,
       "ReleaseDate": "2026-11-17T00:00:00+00:00",
       "TrackID": "4291133222",
-      "Validated": false
+      "Validated": true
     },
     "vanishing point|sirens|eremition|2026": {
       "AlbumType": "album",
@@ -1982,15 +2070,15 @@
       "Rank": 234421,
       "ReleaseDate": "2026-11-20T00:00:00+00:00",
       "TrackID": "4289405222",
-      "Validated": false
+      "Validated": true
     },
-    "vanishing point|the faceless|the faceless|2026": {
+    "vanishing point|the faceless|eremition|2026": {
       "AlbumType": "single",
       "IsSingle": true,
       "Rank": 37245,
       "ReleaseDate": "2026-11-06T00:00:00+00:00",
       "TrackID": "4291133242",
-      "Validated": false
+      "Validated": true
     },
     "venom|kicked outta hell|into oblivion|2026": {
       "AlbumType": "album",
@@ -2055,6 +2143,14 @@
       "ReleaseDate": "2026-09-11T00:00:00+00:00",
       "TrackID": "4136302171",
       "Validated": true
+    },
+    "whispered|honorbound|honorbound|2026": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 155451,
+      "ReleaseDate": "2026-09-11T00:00:00+00:00",
+      "TrackID": "4136302231",
+      "Validated": false
     },
     "whispered|ikikaere|battlecry|2026": {
       "AlbumType": "single",
