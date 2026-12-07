@@ -11,6 +11,8 @@ from typing import Any, Mapping, Sequence
 from .config import SCHEDULE_BLOCK_INTRO_LOOKAHEAD_MINUTES
 from .models import QueueTrack, ScheduleContext, StoryAssets
 from .schedule import (
+    _extract_block_playlist_refs,
+    _normalize_playlist_token,
     _parse_schedule_blocks,
     _resolve_schedule_timezone,
     resolve_schedule_context,
@@ -47,6 +49,18 @@ def _current_start(current: QueueTrack, now: float, remaining: int) -> float | N
     return started_at
 
 
+def _track_matches_block_playlist(
+    track: QueueTrack, entry: Mapping[str, Any]
+) -> bool:
+    if str(entry.get("mode") or "").strip().lower() == "open":
+        return False
+    track_playlist = _normalize_playlist_token(track.raw.get("playlist"))
+    if not track_playlist:
+        return False
+    _, names = _extract_block_playlist_refs(entry)
+    return track_playlist in names
+
+
 def plan_block_intro(
     schedule_state: Mapping[str, Any] | None,
     now: float,
@@ -59,9 +73,9 @@ def plan_block_intro(
 ) -> BlockIntroPlan | None:
     """Choose the first predicted song boundary at/after a scheduled start.
 
-    Never inspect playlists. Missing queue timestamps mean we wait for another
-    snapshot rather than inventing a multi-song timeline. A block whose first
-    boundary has already passed is skipped, rather than introduced late.
+    Missing queue timestamps mean we wait for another snapshot rather than
+    inventing a multi-song timeline. A block whose first boundary has already
+    passed is skipped, rather than introduced late.
     """
     if not schedule_state or not queue:
         return None
@@ -70,7 +84,7 @@ def plan_block_intro(
     started_at = _current_start(current, now, remaining)
     if started_at is None:
         return None
-    for start, end, key, _, _ in _parse_schedule_blocks(schedule_state, local_now, tz):
+    for start, end, key, entry, _ in _parse_schedule_blocks(schedule_state, local_now, tz):
         start_ts = start.timestamp()
         if (
             start_ts <= started_at
@@ -88,8 +102,11 @@ def plan_block_intro(
             prepared is not None
             and prepared.context.block_key == key
             and tracks_match(current, prepared.target)
+        ) or (
+            started_at >= start_ts - BLOCK_INTRO_EARLY_DRIFT_SECONDS
+            and _track_matches_block_playlist(current, entry)
         ):
-            # The prepared first song has already started, even if it began a
+            # The block's first song has already started, even if it began a
             # little before the scheduled clock time. Do not introduce song two.
             continue
         previous_time = now
@@ -106,7 +123,15 @@ def plan_block_intro(
                 and tracks_match(track, prepared.target)
                 and tracks_match(predecessor, prepared.predecessor)
             )
-            if played_at < start_ts and not retained_boundary:
+            early_playlist_boundary = (
+                played_at >= start_ts - BLOCK_INTRO_EARLY_DRIFT_SECONDS
+                and _track_matches_block_playlist(track, entry)
+            )
+            if (
+                played_at < start_ts
+                and not retained_boundary
+                and not early_playlist_boundary
+            ):
                 continue
             if played_at >= end.timestamp():
                 break

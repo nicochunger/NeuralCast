@@ -145,3 +145,46 @@ def test_only_prepare_within_lookahead():
         )
         is None
     )
+
+
+def test_selects_new_block_playlist_track_within_early_drift_window():
+    current = track("old_one", START - 360)
+    current.raw["playlist"] = "Old block"
+    prev_track = track("old_two", START - 240)
+    prev_track.raw["playlist"] = "Old block"
+    first_new = track("first_new", START - 15)
+    first_new.raw["playlist"] = "New block"
+    second_new = track("second_new", START + 240)
+    second_new.raw["playlist"] = "New block"
+
+    plan = plan_block_intro(
+        SCHEDULE,
+        START - 350,
+        current,
+        120,
+        [prev_track, first_new, second_new],
+        {},
+    )
+    assert plan is not None
+    assert plan.target.title == "first_new"
+    assert plan.predecessor.title == "old_two"
+    assert plan.target_index == 1
+
+
+def test_skips_when_new_block_playlist_track_already_started_early():
+    current = track("first_new", START - 15)
+    current.raw["playlist"] = "New block"
+    second_new = track("second_new", START + 240)
+    second_new.raw["playlist"] = "New block"
+
+    assert (
+        plan_block_intro(
+            SCHEDULE,
+            START + 5,
+            current,
+            235,
+            [second_new],
+            {},
+        )
+        is None
+    )
