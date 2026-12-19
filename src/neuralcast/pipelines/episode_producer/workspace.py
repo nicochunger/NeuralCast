@@ -34,6 +34,10 @@ def now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def _week_start(iso_week: str) -> datetime:
+    return datetime.strptime(f"{iso_week}-1", "%G-W%V-%u").replace(tzinfo=timezone.utc)
+
+
 class Workspace:
     def __init__(
         self,
@@ -911,8 +915,11 @@ class Workspace:
             d["status"] in {"manuscript_review", "audio_review"} for d in pending
         ):
             return {"skipped": "An episode awaits owner review"}
-        if state.get("manuscript_week") == week:
+        last_week = state.get("manuscript_week")
+        if last_week == week:
             return {"ideas_ready": True}
+        if last_week and 0 <= (_week_start(week) - _week_start(last_week)).days < 14:
+            return {"skipped": "Biweekly cadence: already ran last week"}
 
         queued = next((d for d in pending if d["status"] == "queued"), None)
         if queued is None:

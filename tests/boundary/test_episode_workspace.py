@@ -873,6 +873,68 @@ def test_weekly_auto_publish_runs_end_to_end_and_stops_on_blockers(rig, monkeypa
     assert [a for a, _ in actions] == ["develop", "write"]
 
 
+def test_weekly_enforces_biweekly_cadence_across_year_boundary(rig, monkeypatch):
+    w, p, _ = rig
+    w.save_schedule(digest(w.state()), True, 35, mode="auto_publish")
+
+    class FakeDatetime(datetime):
+        current = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)  # 2026-W51
+
+        @classmethod
+        def now(cls, tz=None):
+            return cls.current
+
+    monkeypatch.setattr(workspace, "datetime", FakeDatetime)
+    state = w.state()
+    state.update(
+        manuscript_week="2026-W50",
+        ideas_week="2026-W52",
+        ideas=[
+            {
+                "id": "idea-1",
+                "title": "Top Idea",
+                "premise": "A great human story.",
+                "angle": "Choices and consequences.",
+                "artists": ["Artist"],
+                "recommended": True,
+            }
+        ],
+    )
+    write_json(w.root / "workspace.json", state)
+
+    # 1 week after 2026-W50 (2026-W51): skipped.
+    assert w.weekly() == {"skipped": "Biweekly cadence: already ran last week"}
+
+    # 2 weeks after 2026-W50 (2026-W52): runs.
+    FakeDatetime.current = datetime(2026, 12, 27, 12, 0, tzinfo=timezone.utc)
+    monkeypatch.setattr(w, "submit", lambda action, **kwargs: f"req-{action}")
+    monkeypatch.setattr(
+        w,
+        "execute",
+        lambda req: (
+            {"episode_id": p.id}
+            if req == "req-develop"
+            else {"status": "blocked", "blockers": ["stop"]}
+            if req == "req-write"
+            else {}
+        ),
+    )
+    assert w.weekly()["status"] == "blocked"
+    assert w.state()["manuscript_week"] == "2026-W52"
+
+    # 1 week after 2026-W52 across year boundary (2026-W53): skipped.
+    FakeDatetime.current = datetime(2027, 1, 3, 12, 0, tzinfo=timezone.utc)
+    assert w.weekly() == {"skipped": "Biweekly cadence: already ran last week"}
+
+    # 2 weeks after 2026-W52 across year boundary (2027-W01): runs.
+    state = w.state()
+    state["ideas_week"] = "2027-W01"
+    write_json(w.root / "workspace.json", state)
+    FakeDatetime.current = datetime(2027, 1, 10, 12, 0, tzinfo=timezone.utc)
+    assert w.weekly()["status"] == "blocked"
+    assert w.state()["manuscript_week"] == "2027-W01"
+
+
 @pytest.mark.parametrize(
     "bad_title",
     [

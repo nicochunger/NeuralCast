@@ -63,8 +63,9 @@ production receipt and its audio hash. Published routes remain catalogue-only.
 
 Each station has an explicit weekly toggle and requested duration. The repository
 cron template runs Sunday at 13:00 for NeuralForge and 13:15 for NeuralCast,
-Europe/Zurich. It creates a normal detached admin job when enabled. New stations
-start disabled until the owner enables their schedule in the panel.
+Europe/Zurich, while `Workspace.weekly()` enforces a 2-week cadence (skipping the
+intervening week after a run). It creates a normal detached admin job when enabled.
+New stations start disabled until the owner enables their schedule in the panel.
 
 A weekly job suggests topics and writes at most one approved queued brief. It
 waits while a workspace episode needs manuscript or audio review. Only episodes
