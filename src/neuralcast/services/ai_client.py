@@ -272,7 +272,9 @@ def gemini_text_completion(prompt: str, model: Optional[str] = None) -> str:
             disable=True
         ),
     }
-    if resolved_model.removeprefix("models/").startswith(("gemini-3.8-", "gemini-4-")):
+    if resolved_model.removeprefix("models/").startswith(
+        ("gemini-3.8-", "gemini-4-", "gemini-helium")
+    ):
         config_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level="LOW")
     config = types.GenerateContentConfig(**config_kwargs)
     response = client.models.generate_content(

@@ -12,7 +12,7 @@ from neuralcast.services.ai_client import (
 from .config import LOGGER
 
 DEFAULT_HOST_THINKING_LEVEL = "LOW"
-SPONTANEITY_GEMINI_TEXT_MODEL = "gemini-4-hydrogen"
+SPONTANEITY_GEMINI_TEXT_MODEL = "gemini-helium"
 FALLBACK_GEMINI_TEXT_MODEL = SPONTANEITY_GEMINI_TEXT_MODEL
 HOST_GEMINI_TIMEOUT_MS = 60_000
 _FALLBACK_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
@@ -55,7 +55,7 @@ def _build_generate_content_config(
     if timeout_ms is not None:
         config_kwargs["http_options"] = types.HttpOptions(timeout=timeout_ms)
     is_modern_gemini = model.removeprefix("models/").startswith(
-        ("gemini-3.8-", "gemini-4-")
+        ("gemini-3.8-", "gemini-4-", "gemini-helium")
     )
     if not is_modern_gemini:
         config_kwargs["temperature"] = temperature

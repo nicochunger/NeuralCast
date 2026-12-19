@@ -275,7 +275,7 @@ def test_gemini_text_generation_keeps_search_and_legacy_sampling(monkeypatch) ->
     assert legacy_config.thinking_config is None
 
 
-def test_gemini_text_generation_falls_back_to_hydrogen_on_transient_errors(
+def test_gemini_text_generation_falls_back_to_helium_on_transient_errors(
     monkeypatch,
 ) -> None:
     class FakeServerError(Exception):
@@ -306,7 +306,7 @@ def test_gemini_text_generation_falls_back_to_hydrogen_on_transient_errors(
     assert result == "Fallback script"
     assert [call["model"] for call in calls] == [
         "gemini-4-neon",
-        "gemini-4-hydrogen",
+        "gemini-helium",
     ]
     assert calls[1]["config"].tools[0].google_search is not None
     assert calls[1]["config"].thinking_config.thinking_level.value == "LOW"
@@ -343,6 +343,6 @@ def test_gemini_text_generation_falls_back_to_hydrogen_on_transient_errors(
     )
     with pytest.raises(FakeServerError, match="503 UNAVAILABLE"):
         text_generation.gemini_generate_text(
-            "prompt", "system", 0.3, 0.8, False, model="gemini-4-hydrogen"
+            "prompt", "system", 0.3, 0.8, False, model="gemini-helium"
         )
-    assert [call["model"] for call in calls] == ["gemini-4-hydrogen"]
+    assert [call["model"] for call in calls] == ["gemini-helium"]
