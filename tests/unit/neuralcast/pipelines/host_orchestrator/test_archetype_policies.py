@@ -13,9 +13,19 @@ from neuralcast.pipelines.host_orchestrator.archetype_policies import (
 from neuralcast.pipelines.host_orchestrator.models import Archetype
 
 
-def test_flat_profiles_expose_frequent_normal_and_relaxed() -> None:
+def test_flat_profiles_expose_all_cadence_presets() -> None:
     registry = load_archetype_policy_registry()
-    assert list(registry.profiles) == ["frequent", "normal", "relaxed"]
+    assert set(registry.profiles) == {"minimal", "relaxed", "normal", "frequent"}
+
+    minimal = registry.profiles["minimal"]
+    assert minimal.disabled_archetypes == {
+        Archetype.SHORT_STORY,
+        Archetype.ALBUM_SPOTLIGHT,
+        Archetype.ERA_SNAPSHOT,
+        Archetype.DEEP_DIVE,
+        Archetype.NEWS,
+        Archetype.CONCERT_CHECK,
+    }
 
     normal = registry.profiles["normal"]
     assert normal.cadence.wait_range_songs == (4, 8)

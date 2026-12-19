@@ -209,18 +209,19 @@
     }
   },
   "profiles": {
-    "frequent": {
+    "minimal": {
       "cadence": {
-        "wait_range_songs": [2, 5],
-        "speak_deadline_minutes": 45,
-        "cooldown_multiplier": 1.0
-      }
-    },
-    "normal": {
-      "cadence": {
-        "wait_range_songs": [4, 8],
-        "speak_deadline_minutes": 75,
-        "cooldown_multiplier": 1.5
+        "wait_range_songs": [12, 20],
+        "speak_deadline_minutes": 180,
+        "cooldown_multiplier": 3.0
+      },
+      "archetype_overrides": {
+        "short_story": {"enabled": false},
+        "album_spotlight": {"enabled": false},
+        "era_snapshot": {"enabled": false},
+        "deep_dive": {"enabled": false},
+        "news": {"enabled": false},
+        "concert_check": {"enabled": false}
       }
     },
     "relaxed": {
@@ -234,6 +235,20 @@
         "era_snapshot": {"enabled": false},
         "concert_check": {"enabled": false},
         "album_spotlight": {"enabled": false}
+      }
+    },
+    "normal": {
+      "cadence": {
+        "wait_range_songs": [4, 8],
+        "speak_deadline_minutes": 75,
+        "cooldown_multiplier": 1.5
+      }
+    },
+    "frequent": {
+      "cadence": {
+        "wait_range_songs": [2, 5],
+        "speak_deadline_minutes": 45,
+        "cooldown_multiplier": 1.0
       }
     }
   }

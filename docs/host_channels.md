@@ -79,14 +79,15 @@ For `neuralcast-es` in `host_channels.json`, change only:
 "host_profile": "relaxed"
 ```
 
-Use `"frequent"`, `"normal"`, or `"relaxed"`. All three profiles are reusable
+Use `"minimal"`, `"relaxed"`, `"normal"`, or `"frequent"`. All four profiles are reusable
 across channels:
 
 | Profile | Song target | Speaking deadline | Cooldown multiplier | Archetypes |
 | --- | --- | --- | --- | --- |
-| `frequent` | 2–5 | 45 minutes | 1.0 | All enabled |
-| `normal` | 4–8 | 75 minutes | 1.5 | All enabled |
+| `minimal` | 12–20 | 180 minutes | 3.0 | Disables short story, album spotlight, era snapshot, deep dive, news, concert check |
 | `relaxed` | 7–12 | 120 minutes | 2.0 | Disables deep dive, era snapshot, concert check, album spotlight |
+| `normal` | 4–8 | 75 minutes | 1.5 | All enabled |
+| `frequent` | 2–5 | 45 minutes | 1.0 | All enabled |
 
 One normal cron check runs every minute per active channel, in either mode.
 It also handles scheduled block intros; no extra intro-only job is needed.
@@ -142,7 +143,7 @@ The policy file has four top-level sections:
 - `concert_countries`: uppercase country codes with localized labels and input
   aliases;
 - `archetypes`: complete baseline definitions for every `Archetype`;
-- `profiles`: flat cadence presets (`frequent`, `normal`, `relaxed`) with
+- `profiles`: flat cadence presets (`minimal`, `relaxed`, `normal`, `frequent`) with
   optional `archetype_overrides`.
 
 At runtime the effective values are resolved in this order:

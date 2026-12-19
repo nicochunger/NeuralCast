@@ -140,6 +140,14 @@ def _serialize_profiles(policy_registry: ArchetypePolicyRegistry) -> list[dict[s
                 "disabled_archetypes": disabled,
             }
         )
+    profiles.sort(
+        key=lambda item: (
+            -item["cadence"]["speak_deadline_minutes"],
+            -item["cadence"]["wait_range_songs"][0],
+            -item["cadence"]["cooldown_multiplier"],
+            item["id"],
+        )
+    )
     return profiles
 
 

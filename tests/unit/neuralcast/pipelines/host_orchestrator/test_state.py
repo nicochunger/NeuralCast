@@ -30,8 +30,8 @@ def test_neuralcast_default_state_uses_longer_wait_range_and_deadline() -> None:
 
     result = state.default_state(now, random.Random(1), settings)
 
-    assert 7 <= result.songs_until_next_speak <= 12
-    assert result.next_speak_deadline_ts == now + 120 * 60
+    assert 12 <= result.songs_until_next_speak <= 20
+    assert result.next_speak_deadline_ts == now + 180 * 60
 
 
 def test_neuralcast_migration_clamps_existing_short_wait_roll() -> None:
@@ -45,7 +45,7 @@ def test_neuralcast_migration_clamps_existing_short_wait_roll() -> None:
         settings,
     )
 
-    assert result.songs_until_next_speak == 7
+    assert result.songs_until_next_speak == 12
 
 
 def test_neuralcast_success_update_rolls_longer_wait_and_scaled_cooldown() -> None:
@@ -68,9 +68,9 @@ def test_neuralcast_success_update_rolls_longer_wait_and_scaled_cooldown() -> No
         cadence_settings=settings,
     )
 
-    assert 7 <= result.songs_until_next_speak <= 12
-    assert result.next_speak_deadline_ts == now + 120 * 60
-    assert result.cooldown_until[Archetype.SHORT_STORY.value] == now + 2 * 60 * 60
+    assert 12 <= result.songs_until_next_speak <= 20
+    assert result.next_speak_deadline_ts == now + 180 * 60
+    assert result.cooldown_until[Archetype.SHORT_STORY.value] == now + 3 * 60 * 60
 
 
 def test_build_news_dedup_key_uses_url_when_present() -> None:

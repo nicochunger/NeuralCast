@@ -11,23 +11,23 @@ def test_lead_time_seconds_for_archetype_uses_specific_and_default_values() -> N
     assert config.lead_time_seconds_for_archetype(Archetype.BACK_SELL) > 0
 
 
-def test_cadence_settings_for_station_uses_default_for_neuralforge() -> None:
+def test_cadence_settings_for_station_uses_normal_for_neuralforge() -> None:
     settings = config.cadence_settings_for_station("neuralforge")
 
-    assert settings.wait_range_songs == (2, 5)
-    assert settings.speak_deadline_minutes == 45
-    assert settings.cooldown_multiplier == 1.0
+    assert settings.wait_range_songs == (4, 8)
+    assert settings.speak_deadline_minutes == 75
+    assert settings.cooldown_multiplier == 1.5
 
 
-def test_cadence_settings_for_station_slows_neuralcast_down() -> None:
+def test_cadence_settings_for_station_uses_minimal_for_neuralcast() -> None:
     settings = config.cadence_settings_for_station("neuralcast")
 
-    assert settings.wait_range_songs == (7, 12)
-    assert settings.speak_deadline_minutes == 120
-    assert settings.cooldown_multiplier == 2.0
+    assert settings.wait_range_songs == (12, 20)
+    assert settings.speak_deadline_minutes == 180
+    assert settings.cooldown_multiplier == 3.0
     assert (
         config.cooldown_seconds_for_archetype(Archetype.SHORT_STORY, settings)
-        == config.COOLDOWN_SECONDS[Archetype.SHORT_STORY] * 2
+        == config.COOLDOWN_SECONDS[Archetype.SHORT_STORY] * 3
     )
 
 

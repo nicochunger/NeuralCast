@@ -81,7 +81,7 @@ def test_profile_and_channel_changes_reload_in_same_process(tmp_path, monkeypatc
     monkeypatch.setattr(channels, "ARCHETYPE_POLICY_CONFIG_PATH", policy_path)
     monkeypatch.setattr(channels, "CHANNEL_CONFIG_PATH", channel_path)
     first = channels.resolve_host_channel(channel_key="neuralcast-es")
-    assert first.host_profile == "relaxed"
+    assert first.host_profile == "minimal"
     payload = json.loads(channel_path.read_text())
     payload["channels"]["neuralcast-es"]["host_profile"] = "frequent"
     channel_path.write_text(json.dumps(payload))
@@ -93,7 +93,7 @@ def test_profile_and_channel_changes_reload_in_same_process(tmp_path, monkeypatc
     policy_path.write_text(json.dumps(policies))
     third = channels.resolve_host_channel(channel_key="neuralcast-es")
     assert third.archetype_policy.cadence.wait_range_songs == (3, 6)
-    assert first.archetype_policy.cadence.wait_range_songs == (7, 12)
+    assert first.archetype_policy.cadence.wait_range_songs == (12, 20)
     policies["profiles"]["frequent"]["cadence"]["wait_range_songs"] = [6, 3]
     policy_path.write_text(json.dumps(policies))
     with pytest.raises(ValueError):

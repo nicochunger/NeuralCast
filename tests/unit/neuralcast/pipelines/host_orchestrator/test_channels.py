@@ -9,10 +9,7 @@ from neuralcast.pipelines.host_orchestrator.channels import (
     get_channel_registry,
     resolve_host_channel,
 )
-from neuralcast.pipelines.host_orchestrator.config import (
-    archetype_settings_for_station,
-    cadence_settings_for_station,
-)
+from neuralcast.pipelines.host_orchestrator.config import archetype_settings_for_station
 from neuralcast.pipelines.host_orchestrator.main import (
     HostCycleRequest,
     _args_from_cycle_request,
@@ -37,15 +34,12 @@ def test_english_channel_reuses_neuralcast_content_and_media_root() -> None:
     assert channel.host_profile == "frequent"
 
 
-def test_english_channel_uses_neuralforge_runtime_policies() -> None:
+def test_english_channel_uses_frequent_archetype_policies() -> None:
     channel = resolve_host_channel(channel_key="neuralcast-en")
 
-    assert cadence_settings_for_station(
-        channel.host_profile
-    ) == cadence_settings_for_station("neuralforge")
     assert (
         channel.archetype_policy.archetypes
-        == archetype_settings_for_station("neuralforge").archetypes
+        == archetype_settings_for_station("frequent").archetypes
     )
 
 

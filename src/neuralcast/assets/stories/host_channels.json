@@ -144,7 +144,7 @@
   "channels": {
     "neuralcast-es": {
       "azuracast_station": "neuralcast",
-      "host_profile": "relaxed",
+      "host_profile": "minimal",
       "brand": "neuralcast",
       "locale": "es-AR",
       "tts_voice_override": "voice_tnl42ahs81fi",
@@ -165,7 +165,7 @@
     },
     "neuralforge-es": {
       "azuracast_station": "neuralforge",
-      "host_profile": "frequent",
+      "host_profile": "normal",
       "brand": "neuralforge",
       "locale": "es-AR",
       "tts_voice_override": "voice_tnl42ahs81fi",
