@@ -6,7 +6,7 @@
       "Rank": 345303,
       "ReleaseDate": "2026-09-04T00:00:00+00:00",
       "TrackID": "3994552791",
-      "Validated": false
+      "Validated": true
     },
     "accept|balls to the wall (feat. rob halford, matthias jabs, rex brown, jason bowld)|balls to the wall (feat. rob halford, matthias jabs, rex brown, jason bowld)|2026": {
       "AlbumType": "single",
@@ -46,7 +46,7 @@
       "Rank": 56319,
       "ReleaseDate": "2026-12-02T00:00:00+00:00",
       "TrackID": "4480440042",
-      "Validated": false
+      "Validated": true
     },
     "aether realm|get fukt|season of bloodshed|2026": {
       "AlbumType": "single",
@@ -128,21 +128,29 @@
       "TrackID": "4072349201",
       "Validated": true
     },
-    "angel vivaldi|god rest ye merry gentlemen|god rest ye merry gentlemen|2026": {
+    "angel vivaldi|carol of the bells|carol of the bells|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 181442,
+      "ReleaseDate": "2026-10-30T00:00:00+00:00",
+      "TrackID": "4318993912",
+      "Validated": false
+    },
+    "angel vivaldi|god rest ye merry gentlemen|electric hymns of winter|2026": {
       "AlbumType": "single",
       "IsSingle": true,
       "Rank": 158933,
       "ReleaseDate": "2026-11-06T00:00:00+00:00",
       "TrackID": "4340663822",
-      "Validated": false
+      "Validated": true
     },
-    "angel vivaldi|vinterfagel|vinterfagel|2026": {
+    "angel vivaldi|vinterfagel|electric hymns of winter|2026": {
       "AlbumType": "single",
       "IsSingle": true,
       "Rank": 133328,
       "ReleaseDate": "2026-11-27T00:00:00+00:00",
       "TrackID": "4385082321",
-      "Validated": false
+      "Validated": true
     },
     "anthrax|everybody's got a plan|cursum perficio|2026": {
       "AlbumType": "album",
@@ -232,6 +240,14 @@
       "TrackID": "4206585692",
       "Validated": true
     },
+    "audiomachine|ode to joy|'twas the night|2026": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 269497,
+      "ReleaseDate": "2026-11-20T00:00:00+00:00",
+      "TrackID": "4425690811",
+      "Validated": false
+    },
     "beast in black|fear the beast|fear the beast|2026": {
       "AlbumType": "single",
       "IsSingle": true,
@@ -255,6 +271,14 @@
       "ReleaseDate": "2026-11-09T00:00:00+00:00",
       "TrackID": "4401107831",
       "Validated": true
+    },
+    "brymir|buried legion|what we leave behind|2026": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 274454,
+      "ReleaseDate": "2026-10-02T00:00:00+00:00",
+      "TrackID": "4060525061",
+      "Validated": false
     },
     "brymir|how much is the fish|what we leave behind|2026": {
       "AlbumType": "single",
@@ -520,6 +544,14 @@
       "TrackID": "4156979012",
       "Validated": true
     },
+    "dragonrider|and gaia silently wept|and gaia silently wept|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 100000,
+      "ReleaseDate": "2026-12-26T00:00:00+00:00",
+      "TrackID": "4480865452",
+      "Validated": false
+    },
     "dreamtale|battleheart|aetherbound|2026": {
       "AlbumType": "album",
       "IsSingle": false,
@@ -654,7 +686,7 @@
       "Rank": 100000,
       "ReleaseDate": "2026-12-14T00:00:00+00:00",
       "TrackID": "4474601322",
-      "Validated": false
+      "Validated": true
     },
     "empress|whole night|whole night|2026": {
       "AlbumType": "single",
@@ -896,7 +928,7 @@
       "TrackID": "4129161631",
       "Validated": true
     },
-    "guns n' roses|november rain|gnr: the epics|2026": {
+    "guns n' roses|november rain|appetite for destruction|2026": {
       "AlbumType": "album",
       "IsSingle": false,
       "Rank": 532181,
@@ -1016,6 +1048,14 @@
       "TrackID": "4260220061",
       "Validated": true
     },
+    "illumishade|the monsters that scream the loudest|the monsters that scream the loudest|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 204341,
+      "ReleaseDate": "2026-11-27T00:00:00+00:00",
+      "TrackID": "4409424771",
+      "Validated": false
+    },
     "illumishade|the river|unholy ghosts|2026": {
       "AlbumType": "single",
       "IsSingle": true,
@@ -1064,13 +1104,13 @@
       "TrackID": "4143296421",
       "Validated": true
     },
-    "iron mask|here and now|here and now|2026": {
+    "iron mask|here and now|crimson prophecy|2026": {
       "AlbumType": "single",
       "IsSingle": true,
       "Rank": 100000,
       "ReleaseDate": "2026-12-15T00:00:00+00:00",
       "TrackID": "4350874012",
-      "Validated": false
+      "Validated": true
     },
     "iron mask|no greener lands|crimson prophecy|2026": {
       "AlbumType": "single",
@@ -1152,13 +1192,21 @@
       "TrackID": "4159635532",
       "Validated": true
     },
+    "jorn|rock and roll angel|return of the jorniverse|2026": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 245726,
+      "ReleaseDate": "2026-12-11T00:00:00+00:00",
+      "TrackID": "4425678591",
+      "Validated": false
+    },
     "jorn|traveller|return of the jorniverse|2026": {
       "AlbumType": "album",
       "IsSingle": false,
       "Rank": 372312,
       "ReleaseDate": "2026-12-11T00:00:00+00:00",
       "TrackID": "4425678581",
-      "Validated": false
+      "Validated": true
     },
     "judas priest|prelude (original 1976 masters)|sad wings of destiny (original 1976 masters)|2026": {
       "AlbumType": "album",
@@ -1344,6 +1392,14 @@
       "TrackID": "3854908801",
       "Validated": true
     },
+    "mr. hurley & die pulveraffen|piratenpartyboot|piratenpartyboot|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 447400,
+      "ReleaseDate": "2026-12-18T00:00:00+00:00",
+      "TrackID": "4456733952",
+      "Validated": false
+    },
     "myrath|echoes of the fallen|echoes of the fallen|2026": {
       "AlbumType": "single",
       "IsSingle": true,
@@ -1382,7 +1438,7 @@
       "Rank": 100000,
       "ReleaseDate": "2026-12-18T00:00:00+00:00",
       "TrackID": "4471960912",
-      "Validated": false
+      "Validated": true
     },
     "night ranger|don't tell me you love me (2026)|best of|2026": {
       "AlbumType": "album",
@@ -1526,7 +1582,7 @@
       "Rank": 100000,
       "ReleaseDate": "2026-12-18T00:00:00+00:00",
       "TrackID": "4456043172",
-      "Validated": false
+      "Validated": true
     },
     "parius|alchemy|alchestronomy|2026": {
       "AlbumType": "album",
@@ -1590,7 +1646,7 @@
       "Rank": 100000,
       "ReleaseDate": "2026-12-18T00:00:00+00:00",
       "TrackID": "4456592422",
-      "Validated": false
+      "Validated": true
     },
     "ratt|reach for the sky 1982|reach for the sky 1982|2026": {
       "AlbumType": "single",
@@ -1742,7 +1798,7 @@
       "Rank": 100000,
       "ReleaseDate": "2026-12-16T00:00:00+00:00",
       "TrackID": "4412708711",
-      "Validated": false
+      "Validated": true
     },
     "serenity|melancholia|melancholia|2026": {
       "AlbumType": "single",
@@ -1766,7 +1822,7 @@
       "Rank": 100000,
       "ReleaseDate": "2026-12-16T00:00:00+00:00",
       "TrackID": "4279052892",
-      "Validated": false
+      "Validated": true
     },
     "seven kingdoms|sono sola|sono sola|2026": {
       "AlbumType": "single",
@@ -1808,6 +1864,14 @@
       "TrackID": "4057152011",
       "Validated": true
     },
+    "signum regis|midnight train|beyond spacetime|2026": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 103462,
+      "ReleaseDate": "2026-10-09T00:00:00+00:00",
+      "TrackID": "3883906931",
+      "Validated": false
+    },
     "signum regis|time to pay|beyond spacetime|2026": {
       "AlbumType": "album",
       "IsSingle": false,
@@ -1823,6 +1887,14 @@
       "ReleaseDate": "2026-10-30T00:00:00+00:00",
       "TrackID": "4374404931",
       "Validated": true
+    },
+    "snow white blood|bard's song|bard's song|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 100000,
+      "ReleaseDate": "2026-12-20T00:00:00+00:00",
+      "TrackID": "4464949052",
+      "Validated": false
     },
     "soilwork|night whispers & shining lights|night whispers & shining lights|2026": {
       "AlbumType": "single",
@@ -1872,6 +1944,14 @@
       "TrackID": "4367048481",
       "Validated": true
     },
+    "subway to sally|we will folk you|we will folk you|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 295409,
+      "ReleaseDate": "2026-11-17T00:00:00+00:00",
+      "TrackID": "4401935001",
+      "Validated": false
+    },
     "suidakra|dawnbringer|dawnbringer|2026": {
       "AlbumType": "single",
       "IsSingle": true,
@@ -1886,7 +1966,7 @@
       "Rank": 100000,
       "ReleaseDate": "2026-12-18T00:00:00+00:00",
       "TrackID": "4452715171",
-      "Validated": false
+      "Validated": true
     },
     "tarja|sinu elu|sinu elu - single|2026": {
       "AlbumType": "single",
@@ -1936,6 +2016,14 @@
       "TrackID": "4058864491",
       "Validated": true
     },
+    "teramaze|and the beauty they perceive (5th anniversary edition)|and the beauty they perceive|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 103339,
+      "ReleaseDate": "2026-12-04T00:00:00+00:00",
+      "TrackID": "4436287301",
+      "Validated": false
+    },
     "teramaze|black sound (special edition)||2026": {
       "AlbumType": "single",
       "IsSingle": true,
@@ -1951,6 +2039,14 @@
       "ReleaseDate": "2026-09-10T00:00:00+00:00",
       "TrackID": "4214951212",
       "Validated": true
+    },
+    "teramaze|search for the unimaginable (5th anniversary edition)|search for the unimaginable|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 100000,
+      "ReleaseDate": "2026-12-24T00:00:00+00:00",
+      "TrackID": "4466650132",
+      "Validated": false
     },
     "teramaze|sleeping man (special edition)|sleeping man - single|2026": {
       "AlbumType": "single",
@@ -1975,6 +2071,14 @@
       "ReleaseDate": "2026-10-07T00:00:00+00:00",
       "TrackID": "4337110572",
       "Validated": true
+    },
+    "the dark side of the moon|no time to die|no time to die|2026": {
+      "AlbumType": "single",
+      "IsSingle": true,
+      "Rank": 388751,
+      "ReleaseDate": "2026-12-17T00:00:00+00:00",
+      "TrackID": "4466708992",
+      "Validated": false
     },
     "the foreshadowing|even if some day|ozymandias|2026": {
       "AlbumType": "single",
@@ -2031,6 +2135,14 @@
       "ReleaseDate": "2027-02-19T00:00:00+00:00",
       "TrackID": "4402256811",
       "Validated": true
+    },
+    "the halo effect|strangers we are|the sum of us|2027": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 425466,
+      "ReleaseDate": "2027-02-19T00:00:00+00:00",
+      "TrackID": "4402256801",
+      "Validated": false
     },
     "the hu|horsemen|hun|2026": {
       "AlbumType": "album",
@@ -2214,7 +2326,7 @@
       "Rank": 190094,
       "ReleaseDate": "2026-09-25T00:00:00+00:00",
       "TrackID": "3923727701",
-      "Validated": false
+      "Validated": true
     },
     "tyr|cycle of misery|cycle of misery|2026": {
       "AlbumType": "single",
@@ -2254,7 +2366,7 @@
       "Rank": 357794,
       "ReleaseDate": "2026-11-24T00:00:00+00:00",
       "TrackID": "4361937921",
-      "Validated": false
+      "Validated": true
     },
     "vanishing point|eremition|eremition|2026": {
       "AlbumType": "single",
@@ -2360,13 +2472,21 @@
       "TrackID": "4046690031",
       "Validated": true
     },
+    "white spirit|karimu|electric eden, vol. 14|2026": {
+      "AlbumType": "album",
+      "IsSingle": false,
+      "Rank": 100000,
+      "ReleaseDate": "2026-12-25T00:00:00+00:00",
+      "TrackID": "4441289951",
+      "Validated": false
+    },
     "wilderun|the rolling of the stones|the rolling of the stones|2026": {
       "AlbumType": "single",
       "IsSingle": true,
       "Rank": 100000,
       "ReleaseDate": "2026-12-18T00:00:00+00:00",
       "TrackID": "4448081421",
-      "Validated": false
+      "Validated": true
     },
     "within temptation|through fire & ashes|through fire & ashes|2026": {
       "AlbumType": "single",
