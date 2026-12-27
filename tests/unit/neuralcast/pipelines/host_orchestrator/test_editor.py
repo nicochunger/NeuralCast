@@ -12,7 +12,9 @@ from neuralcast.pipelines.host_orchestrator.spontaneity import ConversationalAll
 DRAFT = (
     "That was Artist playing Title, with a bass line that leaves plenty of space "
     "for the voice to move around. The arrangement keeps its steady pace while "
-    "the instruments gradually drop away. Next comes Another Artist with Another Title."
+    "the instruments gradually drop away. "
+    + "The studio take captures the room with quiet patience and unhurried detail. " * 11
+    + "Next comes Another Artist with Another Title."
 )
 REMARK = " Someone clearly trusted the volume knob."
 EDITED = DRAFT.replace("around.", "around." + REMARK)
@@ -20,7 +22,7 @@ EDITED = DRAFT.replace("around.", "around." + REMARK)
 
 def edit(writer, draft=DRAFT, **overrides):
     arguments = dict(
-        archetype=Archetype.BACK_SELL,
+        archetype=Archetype.SHORT_STORY,
         allowance=ConversationalAllowance("tiny", 12),
         locale=get_channel_registry().locales["en"],
         personality=generation.resolve_station_personality("neuralcast"),
@@ -82,12 +84,24 @@ def test_accepts_one_insertion_and_logs_exact_remark(caplog):
         DRAFT.replace("around.", "around. [laughing] Wow."),
         DRAFT.replace("around.", "around. https://example.com"),
         DRAFT.replace("around.", "around. " + "word " * 13 + "."),
-        DRAFT.replace("around.", "around. Yes. Maybe."),
     ],
 )
 def test_omissions_and_invalid_edits_keep_original_without_retry(output):
     writer = Mock(return_value=output)
     assert edit(writer) == DRAFT
+    writer.assert_called_once()
+
+
+def test_exceeding_sentence_limit_keeps_original_without_retry():
+    deep_dive_draft = (
+        "That was Artist playing Title, with a bass line that leaves plenty of space "
+        "for the voice to move around. "
+        + ("The studio take captures the room with quiet patience and unhurried detail " * 5 + "in the mix. ") * 7
+        + "Next comes Another Artist with Another Title."
+    )
+    over_limit = deep_dive_draft.replace("around.", "around. Yes. Maybe.")
+    writer = Mock(return_value=over_limit)
+    assert edit(writer, deep_dive_draft, archetype=Archetype.DEEP_DIVE) == deep_dive_draft
     writer.assert_called_once()
 
 
@@ -100,6 +114,9 @@ def test_provider_failure_keeps_original_without_retry():
 @pytest.mark.parametrize(
     "archetype",
     [
+        Archetype.RECENTLY_PLAYED,
+        Archetype.BACK_SELL,
+        Archetype.UP_NEXT_TEASE,
         Archetype.BLOCK_INTRO,
         Archetype.ULTRA_MINIMAL,
         Archetype.NEWS,
@@ -119,17 +136,17 @@ def test_direct_mode_does_not_call_editor():
 
 
 @pytest.mark.parametrize(
-    "draft",
+    "draft,archetype",
     [
-        "Very short draft.",
-        "word " * 65 + ".",
-        "word " * 66 + ".",
-        DRAFT.replace("steady pace", "steady. Pace"),
+        ("Very short draft.", Archetype.SHORT_STORY),
+        ("word " * 220 + ".", Archetype.SHORT_STORY),
+        ("word " * 221 + ".", Archetype.SHORT_STORY),
+        (("word " * 45 + ". ") * 10, Archetype.DEEP_DIVE),
     ],
 )
-def test_no_room_or_outside_contract_skips_call(draft):
+def test_no_room_or_outside_contract_skips_call(draft, archetype):
     writer = Mock()
-    assert edit(writer, draft) == draft
+    assert edit(writer, draft, archetype=archetype) == draft
     writer.assert_not_called()
 
 
@@ -148,7 +165,7 @@ def test_protected_name_cannot_be_split_at_internal_punctuation():
 
 def test_room_limits_addition_even_when_allowance_is_larger():
     draft = DRAFT.replace(
-        "That was", "That was " + "really " * (60 - len(DRAFT.split()))
+        "That was", "That was " + "really " * (215 - len(DRAFT.split()))
     )
     writer = Mock(return_value=draft.replace("around.", "around." + REMARK))
     assert edit(writer, draft) == draft

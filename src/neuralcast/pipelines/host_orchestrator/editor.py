@@ -19,9 +19,6 @@ from .text_generation import (
 
 EDITOR_ARCHETYPES = frozenset(
     {
-        Archetype.RECENTLY_PLAYED,
-        Archetype.BACK_SELL,
-        Archetype.UP_NEXT_TEASE,
         Archetype.SHORT_STORY,
         Archetype.ALBUM_SPOTLIGHT,
         Archetype.ERA_SNAPSHOT,

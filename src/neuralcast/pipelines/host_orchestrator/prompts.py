@@ -223,7 +223,7 @@ def format_shared_input(
             )
             if schedule_context.mention_intent == "start":
                 lines.append(
-                    "  - Solo en esta apertura: orientar brevemente al oyente con una sola clausula sobre la variedad musical; no explicar la mecanica de seleccion ni prometer sorpresas."
+                    "  - Solo en esta apertura: hacelo ultra breve (1 sola oracion, 12-25 palabras). Deci de forma simple que pasamos a rotacion libre y presenta el proximo tema; no expliques el formato, la variedad del catalogo ni la mecanica de seleccion."
                 )
             else:
                 lines.append(
@@ -237,12 +237,17 @@ def format_shared_input(
             ])
 
         if schedule_context.mention_intent == "start":
-            lines.append(
-                "- Guia de mencion de grilla: este guion sale en el limite de inicio del bloque; presentar la seccion como arrancando ahora (justo antes de su primer tema) y describir brevemente el sonido del bloque sin enumerar etiquetas."
-            )
-            lines.append(
-                "- Variacion de redaccion de grilla: al nombrar el bloque, variar el sustantivo de forma natural (por ejemplo: bloque, segmento, seccion, tramo, parte) en vez de repetir siempre la misma palabra."
-            )
+            if schedule_context.mode == "open":
+                lines.append(
+                    "- Guia de mencion de grilla: este guion abre una rotacion libre; mantenerlo en 1 sola oracion muy corta (12-25 palabras) pasando a rotacion libre y anunciando el proximo tema, sin describir generos ni explicar el formato."
+                )
+            else:
+                lines.append(
+                    "- Guia de mencion de grilla: este guion sale en el limite de inicio del bloque; presentar la seccion como arrancando ahora (justo antes de su primer tema) y describir brevemente el sonido del bloque sin enumerar etiquetas."
+                )
+                lines.append(
+                    "- Variacion de redaccion de grilla: al nombrar el bloque, variar el sustantivo de forma natural (por ejemplo: bloque, segmento, seccion, tramo, parte) en vez de repetir siempre la misma palabra."
+                )
         elif (
             schedule_context.mention_intent == "mid" and schedule_context.mode != "open"
         ):
@@ -778,7 +783,7 @@ def _format_shared_input_fr(
             )
             if schedule_context.mention_intent == "start":
                 lines.append(
-                    "  - À cette ouverture uniquement : orienter brièvement l'auditeur avec une seule proposition sur la variété musicale, sans expliquer la sélection ni promettre des surprises."
+                    "  - À cette ouverture uniquement : reste ultra bref (1 seule phrase, 12 à 25 mots). Dis simplement qu'on passe en rotation libre et annonce le prochain morceau ; n'explique pas le format, la variété du catalogue ni la sélection."
                 )
             else:
                 lines.append(
@@ -792,12 +797,17 @@ def _format_shared_input_fr(
             ])
 
         if schedule_context.mention_intent == "start":
-            lines.extend(
-                [
-                    "- Guide de mention de la grille : ce texte passe à la limite de début de la séquence ; présenter la section comme commençant maintenant, juste avant son premier morceau, et évoquer son ambiance musicale sans énumérer les genres.",
-                    "- Variation de formulation : varier naturellement le nom employé, par exemple séquence, segment, section, partie ou tranche, au lieu de toujours répéter le même.",
-                ]
-            )
+            if schedule_context.mode == "open":
+                lines.append(
+                    "- Guide de mention de la grille : ce texte ouvre une rotation libre ; reste sur 1 seule phrase très courte (12 à 25 mots) pour passer en rotation libre et annoncer le prochain morceau, sans décrire les genres ni expliquer le format."
+                )
+            else:
+                lines.extend(
+                    [
+                        "- Guide de mention de la grille : ce texte passe à la limite de début de la séquence ; présenter la section comme commençant maintenant, juste avant son premier morceau, et évoquer son ambiance musicale sans énumérer les genres.",
+                        "- Variation de formulation : varier naturellement le nom employé, par exemple séquence, segment, section, partie ou tranche, au lieu de toujours répéter le même.",
+                    ]
+                )
         elif (
             schedule_context.mention_intent == "mid" and schedule_context.mode != "open"
         ):

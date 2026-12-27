@@ -54,10 +54,29 @@ from .spontaneity import (
 )
 from .structured_output import parse_structured_script_and_meta, parse_timestamp
 from .text_generation import (
+    DEFAULT_HOST_GEMINI_TEXT_MODEL,
     DEFAULT_HOST_THINKING_LEVEL,
+    LIGHTWEIGHT_HOST_GEMINI_TEXT_MODEL,
     SPONTANEITY_GEMINI_TEXT_MODEL,
     gemini_generate_text,
 )
+
+LIGHTWEIGHT_TEXT_ARCHETYPES = frozenset(
+    {
+        Archetype.RECENTLY_PLAYED,
+        Archetype.BACK_SELL,
+        Archetype.UP_NEXT_TEASE,
+        Archetype.BLOCK_INTRO,
+        Archetype.ULTRA_MINIMAL,
+    }
+)
+
+
+def text_model_for_archetype(archetype: Archetype) -> str:
+    """Route simple non-research segments to Flash-Lite and richer ones to Helium."""
+    if archetype in LIGHTWEIGHT_TEXT_ARCHETYPES:
+        return LIGHTWEIGHT_HOST_GEMINI_TEXT_MODEL
+    return DEFAULT_HOST_GEMINI_TEXT_MODEL
 from .utils import now_ts, run_with_retries
 
 
@@ -464,11 +483,6 @@ def generate_archetype_script(
             temperature if temperature_override is None else temperature_override
         )
         call_top_p = top_p if top_p_override is None else top_p_override
-        extra_kwargs = (
-            {"model": SPONTANEITY_GEMINI_TEXT_MODEL}
-            if archetype == Archetype.ULTRA_MINIMAL
-            else {}
-        )
         return run_with_retries(
             label=label,
             func=lambda: gemini_generate_text(
@@ -477,7 +491,7 @@ def generate_archetype_script(
                 temperature=call_temperature,
                 top_p=call_top_p,
                 with_search=with_search,
-                **extra_kwargs,
+                model=text_model_for_archetype(archetype),
             ),
         )
 
@@ -650,6 +664,7 @@ __all__ = [
     "select_era_snapshot_lane",
     "should_enable_search",
     "station_name_for_generation",
+    "text_model_for_archetype",
     "validate_concert_segment",
     "validate_news_freshness_and_dedup",
 ]

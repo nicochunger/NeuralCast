@@ -267,12 +267,50 @@ def test_gemini_text_generation_keeps_search_and_legacy_sampling(monkeypatch) ->
     assert config.thinking_config.thinking_level.value == "LOW"
 
     text_generation.gemini_generate_text(
+        "prompt", "system", 0.3, 0.8, False, model="gemini-3.5-flash-lite"
+    )
+    flash_lite_config = calls[1]["config"]
+    assert flash_lite_config.temperature is None
+    assert flash_lite_config.top_p is None
+    assert flash_lite_config.thinking_config is not None
+    assert flash_lite_config.thinking_config.thinking_level.value == "LOW"
+
+    text_generation.gemini_generate_text(
         "prompt", "system", 0.3, 0.8, False, model="gemini-2.5-flash"
     )
-    legacy_config = calls[1]["config"]
+    legacy_config = calls[2]["config"]
     assert legacy_config.temperature == 0.3
     assert legacy_config.top_p == 0.8
     assert legacy_config.thinking_config is None
+
+
+def test_tiered_host_text_model_routing() -> None:
+    from neuralcast.pipelines.host_orchestrator.models import Archetype
+
+    for simple in (
+        Archetype.RECENTLY_PLAYED,
+        Archetype.BACK_SELL,
+        Archetype.UP_NEXT_TEASE,
+        Archetype.BLOCK_INTRO,
+        Archetype.ULTRA_MINIMAL,
+    ):
+        assert (
+            generation.text_model_for_archetype(simple)
+            == text_generation.LIGHTWEIGHT_HOST_GEMINI_TEXT_MODEL
+        )
+
+    for richer in (
+        Archetype.SHORT_STORY,
+        Archetype.ALBUM_SPOTLIGHT,
+        Archetype.ERA_SNAPSHOT,
+        Archetype.DEEP_DIVE,
+        Archetype.NEWS,
+        Archetype.CONCERT_CHECK,
+    ):
+        assert (
+            generation.text_model_for_archetype(richer)
+            == text_generation.DEFAULT_HOST_GEMINI_TEXT_MODEL
+        )
 
 
 def test_gemini_text_generation_falls_back_to_helium_on_transient_errors(

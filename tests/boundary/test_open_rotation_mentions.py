@@ -111,13 +111,15 @@ def test_regular_open_segments_omit_format_explanations_even_with_legacy_mid_int
 
 
 @pytest.mark.parametrize("locale_tag", ["es-AR", "en", "fr-CH"])
-def test_open_intro_can_still_orient_the_listener_briefly(locale_tag):
+def test_open_intro_stays_ultra_short_without_explaining_format(locale_tag):
     prompt = prompt_for(context("open", 0), locale_tag, Archetype.BLOCK_INTRO)
     if locale_tag == "fr-CH":
         assert "À cette ouverture uniquement" in prompt
-        assert "une seule proposition" in prompt
+        assert "1 seule phrase" in prompt
+        assert "12 à 25 mots" in prompt
         assert "Ne pas mentionner ni décrire la rotation libre" not in prompt
     else:
         assert "Solo en esta apertura" in prompt
-        assert "una sola clausula" in prompt
+        assert "1 sola oracion" in prompt
+        assert "12-25 palabras" in prompt
         assert "No mencionar ni describir el bloque libre" not in prompt

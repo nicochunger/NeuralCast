@@ -82,15 +82,17 @@ def test_existing_writer_receives_broadcast_history_and_guidance_once(
 DRAFT = (
     "That was Artist playing Title, with a bass line that leaves plenty of space "
     "for the voice to move around. The arrangement keeps its steady pace while "
-    "the instruments gradually drop away. Next comes Artist with Title."
+    "the instruments gradually drop away. "
+    + "The studio take captures the room with quiet patience and unhurried detail. " * 10
+    + "Next comes Artist with Title."
 )
 EDITED = DRAFT.replace("around.", "around. Someone clearly trusted the volume knob.")
 
 
-def generate_music(state):
+def generate_music(state, archetype=Archetype.SHORT_STORY):
     track = QueueTrack("song", "1", "Artist", "Title", 240)
     return generation.generate_archetype_script(
-        archetype=Archetype.BACK_SELL,
+        archetype=archetype,
         station_name="NeuralCast",
         personality=generation.resolve_station_personality("neuralcast"),
         current_track=track,
@@ -142,7 +144,7 @@ def test_editor_receives_completed_draft_after_callback_decision(music_pipeline)
     script, metadata, used = generate_music(state)
     assert events == ["draft", "decision", "edit"]
     assert script == EDITED
-    assert used == Archetype.BACK_SELL
+    assert used == Archetype.SHORT_STORY
     assert metadata.callback_source_id is None
     assert decision.call_args.args[1]["draft"] == DRAFT
     draft_call, editor_call = writer.call_args_list
@@ -172,3 +174,22 @@ def test_failed_editor_keeps_draft_without_regeneration(music_pipeline):
     writer.side_effect = [DRAFT, RuntimeError("unavailable")]
     assert generate_music(state)[0] == DRAFT
     assert writer.call_count == 2
+
+
+def test_short_bridges_skip_second_pass_editor_and_keep_first_pass_spontaneity(
+    music_pipeline,
+):
+    state, writer, decision = music_pipeline
+    short_draft = (
+        "That was Artist playing Title, leaving a warm groove in the air. "
+        "Next comes Artist with Title."
+    )
+    writer.side_effect = [short_draft]
+    script, metadata, used = generate_music(state, archetype=Archetype.BACK_SELL)
+    assert script == short_draft
+    assert used == Archetype.BACK_SELL
+    assert metadata.callback_source_id is None
+    writer.assert_called_once()
+    decision.assert_called_once()
+    assert "standalone" not in writer.call_args.kwargs["prompt"]
+    assert "CONVERSATIONAL FREEDOM" in writer.call_args.kwargs["prompt"]

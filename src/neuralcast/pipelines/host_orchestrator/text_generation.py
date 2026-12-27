@@ -4,16 +4,15 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
-from neuralcast.services.ai_client import (
-    DEFAULT_GEMINI_TEXT_MODEL,
-    get_gemini_client,
-)
+from neuralcast.services.ai_client import get_gemini_client
 
 from .config import LOGGER
 
 DEFAULT_HOST_THINKING_LEVEL = "LOW"
-SPONTANEITY_GEMINI_TEXT_MODEL = "gemini-helium"
-FALLBACK_GEMINI_TEXT_MODEL = SPONTANEITY_GEMINI_TEXT_MODEL
+DEFAULT_HOST_GEMINI_TEXT_MODEL = "gemini-helium"
+LIGHTWEIGHT_HOST_GEMINI_TEXT_MODEL = "gemini-3.5-flash-lite"
+SPONTANEITY_GEMINI_TEXT_MODEL = DEFAULT_HOST_GEMINI_TEXT_MODEL
+FALLBACK_GEMINI_TEXT_MODEL = DEFAULT_HOST_GEMINI_TEXT_MODEL
 HOST_GEMINI_TIMEOUT_MS = 60_000
 _FALLBACK_STATUS_CODES = frozenset({429, 500, 502, 503, 504})
 _FALLBACK_STATUS_NAMES = frozenset(
@@ -55,7 +54,7 @@ def _build_generate_content_config(
     if timeout_ms is not None:
         config_kwargs["http_options"] = types.HttpOptions(timeout=timeout_ms)
     is_modern_gemini = model.removeprefix("models/").startswith(
-        ("gemini-3.8-", "gemini-4-", "gemini-helium")
+        ("gemini-3.5-", "gemini-3.8-", "gemini-4-", "gemini-helium")
     )
     if not is_modern_gemini:
         config_kwargs["temperature"] = temperature
@@ -77,7 +76,7 @@ def gemini_generate_text(
     temperature: float,
     top_p: float,
     with_search: bool,
-    model: str = DEFAULT_GEMINI_TEXT_MODEL,
+    model: str = DEFAULT_HOST_GEMINI_TEXT_MODEL,
     thinking_level: Optional[str] = DEFAULT_HOST_THINKING_LEVEL,
     timeout_ms: Optional[int] = HOST_GEMINI_TIMEOUT_MS,
     fallback_model: Optional[str] = FALLBACK_GEMINI_TEXT_MODEL,
@@ -160,9 +159,11 @@ def gemini_generate_text(
 
 
 __all__ = [
+    "DEFAULT_HOST_GEMINI_TEXT_MODEL",
     "DEFAULT_HOST_THINKING_LEVEL",
     "FALLBACK_GEMINI_TEXT_MODEL",
     "HOST_GEMINI_TIMEOUT_MS",
+    "LIGHTWEIGHT_HOST_GEMINI_TEXT_MODEL",
     "SPONTANEITY_GEMINI_TEXT_MODEL",
     "gemini_generate_text",
 ]
