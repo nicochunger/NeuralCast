@@ -22,7 +22,9 @@ Return ResearchDossier JSON:
     detail from sources so the host can tell the listener what to listen for;
   - post_song_bridge_hook: how the host can naturally land on the track after
     it finishes and connect into the next story beat;
-  - source_urls: supporting URLs from verified_sources or initial_research.
+  - source_urls: supporting URLs copied verbatim from verified_sources or
+    initial_research (every URL listed here must also appear in verified_sources
+    or initial_research; do not include extra URLs omitted from verified_sources).
 - verified_sources: precise claims mapped to verified HTTP(S) URLs.
 - research_notes: concise synthesis of verified facts, chronology, credits,
   plain-language context for any insider terms/subgenres/labels, and any

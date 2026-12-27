@@ -122,6 +122,64 @@ def test_agy_writes_workspace_files_and_strips_them_from_context_json(
     assert "Metal\tA\tB" in captured["tsv"]
 
 
+def test_agy_model_for_supports_neon_and_helium_families():
+    assert agy.model_for("medium") == "gemini-4-neon-medium"
+    assert agy.model_for("low", family="helium") == "gemini-helium-low"
+    assert agy.model_for("medium", family="helium") == "gemini-helium-medium"
+    with pytest.raises(ValueError, match="model family"):
+        agy.model_for("medium", family="unknown")
+
+
+def test_normalize_raw_output_prevents_benign_research_and_write_retries():
+    from neuralcast.pipelines.episode_producer import editorial
+
+    raw_research = {
+        "verified_sources": [{"claim": "Fact", "url": "https://verified.test/a"}],
+        "song_notes": [
+            {
+                "song_id": "s1",
+                "source_urls": [
+                    "https://verified.test/a",
+                    "https://extra-unlisted.test/b",
+                ],
+            },
+            {
+                "song_id": "s2",
+                "source_urls": ["https://only-unlisted.test/c"],
+            },
+        ],
+    }
+    normalized_research = editorial._normalize_raw_output("research", raw_research, {})
+    assert normalized_research["song_notes"][0]["source_urls"] == [
+        "https://verified.test/a"
+    ]
+    # A song with zero verified URLs is left intact so validation still catches it.
+    assert normalized_research["song_notes"][1]["source_urls"] == [
+        "https://only-unlisted.test/c"
+    ]
+
+    raw_write = {
+        "plan": {
+            "segments": [
+                {
+                    "kind": "commentary",
+                    "companion": {
+                        "title": "Opening",
+                        "summary": "Summary",
+                        "key_points": ["p1", "p2", "p3", "p4"],
+                    },
+                }
+            ]
+        }
+    }
+    normalized_write = editorial._normalize_raw_output("write", raw_write, {})
+    assert normalized_write["plan"]["segments"][0]["companion"]["key_points"] == [
+        "p1",
+        "p2",
+        "p3",
+    ]
+
+
 def test_agy_parses_envelope_when_warning_precedes_json(tmp_path, monkeypatch):
     envelope = {
         "status": "SUCCESS",

@@ -610,7 +610,7 @@ class Workspace:
             )
             topics_settings = dict(
                 provider="agy",
-                model=agy.model_for("medium"),
+                model=agy.model_for("medium", family="helium"),
                 effort="medium",
                 search=False,
                 timeout_seconds=300,
@@ -677,7 +677,7 @@ class Workspace:
             prompt = (editorial.PROMPTS / "concept.md").read_text(encoding="utf-8")
             settings = dict(
                 provider="agy",
-                model=agy.model_for("medium"),
+                model=agy.model_for("medium", family="helium"),
                 effort="medium",
                 search=True,
                 timeout_seconds=600,

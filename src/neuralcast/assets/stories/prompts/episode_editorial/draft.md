@@ -17,7 +17,8 @@ Apply writing_guide.md and voice_examples.md from the first draft:
 Return Draft JSON:
 - plan: exact proposal_hash, exact approved song identities in approved order,
   alternating opening/song/bridge/song/.../closing (no adjacent commentaries),
-  chapter titles <= 40 characters, full scripts, companions and supporting
+  chapter titles <= 40 characters, full scripts, companions (with at most 3
+  key_points per companion, each <= 180 characters), and supporting
   sources citing ONLY URLs in research_dossier.verified_sources or
   approved_brief.initial_research.
 - research_notes: concise summary of how the dossier facts were used. Use

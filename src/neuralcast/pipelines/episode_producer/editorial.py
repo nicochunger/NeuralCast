@@ -36,7 +36,7 @@ def job_settings() -> dict:
     return {
         "research": {
             "provider": "agy",
-            "model": agy.model_for("medium"),
+            "model": agy.model_for("medium", family="helium"),
             "effort": "medium",
             "search": True,
             "timeout_seconds": 900,
@@ -50,8 +50,8 @@ def job_settings() -> dict:
         },
         "editorial_review": {
             "provider": "agy",
-            "model": agy.model_for("medium"),
-            "effort": "medium",
+            "model": agy.model_for("low", family="helium"),
+            "effort": "low",
             "search": False,
             "timeout_seconds": 420,
         },
@@ -64,7 +64,7 @@ def job_settings() -> dict:
         },
         "fact_check": {
             "provider": "agy",
-            "model": agy.model_for("low"),
+            "model": agy.model_for("low", family="helium"),
             "effort": "low",
             "search": False,
             "timeout_seconds": 180,
@@ -347,6 +347,49 @@ def _check_text(value) -> None:
         raise ValueError("Response contains a repeated-token corruption")
 
 
+def _normalize_raw_output(name: str, raw: dict, context: dict) -> dict:
+    """Repair benign schema-stripping overshoots before strict Pydantic validation."""
+    if not isinstance(raw, dict):
+        return raw
+    if name == "research":
+        initial = {
+            s.get("url")
+            for s in (context.get("approved_brief") or {}).get("initial_research", [])
+            if isinstance(s, dict) and s.get("url")
+        }
+        verified = {
+            s.get("url")
+            for s in raw.get("verified_sources", [])
+            if isinstance(s, dict) and s.get("url")
+        }
+        allowed = initial | verified
+        for note in raw.get("song_notes", []):
+            if not isinstance(note, dict):
+                continue
+            urls = note.get("source_urls")
+            if isinstance(urls, list):
+                kept = [u for u in urls if u in allowed]
+                if kept and len(kept) < len(urls):
+                    note["source_urls"] = kept
+    elif name in {"write", "edit"}:
+        segments = (
+            (raw.get("plan") or {}).get("segments")
+            if name == "write"
+            else raw.get("updated_segments")
+        )
+        if isinstance(segments, list):
+            for seg in segments:
+                if not isinstance(seg, dict):
+                    continue
+                companion = seg.get("companion")
+                if isinstance(companion, dict) and isinstance(
+                    companion.get("key_points"), list
+                ):
+                    if len(companion["key_points"]) > 3:
+                        companion["key_points"] = companion["key_points"][:3]
+    return raw
+
+
 def _job(
     directory: Path,
     name: str,
@@ -396,6 +439,7 @@ def _job(
                 },
             )
             _check_text(raw)
+            raw = _normalize_raw_output(name, raw, context)
             result = model.model_validate(raw)
             validate(result)
         except (ValueError, RuntimeError, OSError) as exc:

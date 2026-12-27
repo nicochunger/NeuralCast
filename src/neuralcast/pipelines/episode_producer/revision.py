@@ -130,7 +130,7 @@ def revise_manuscript(
             "owner_comments": feedback,
             "open_questions": latest.get("blockers", []),
         }
-        research_settings = {**jobs["research"], "effort": "medium", "model": agy.model_for("medium")}
+        research_settings = {**jobs["research"], "effort": "medium", "model": agy.model_for("medium", family="helium")}
 
         def validate(report: Review) -> None:
             ids = {p.id for p in source.segments}

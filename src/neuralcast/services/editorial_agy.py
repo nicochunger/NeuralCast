@@ -21,16 +21,30 @@ EFFORT_MODELS: dict[str, str] = {
     "high": "gemini-4-neon-high",
     "xhigh": "gemini-4-neon-xhigh",
 }
+HELIUM_EFFORT_MODELS: dict[str, str] = {
+    "low": "gemini-helium-low",
+    "medium": "gemini-helium-medium",
+    "high": "gemini-helium-high",
+    "xhigh": "gemini-helium-xhigh",
+}
+MODEL_FAMILIES: dict[str, dict[str, str]] = {
+    "neon": EFFORT_MODELS,
+    "helium": HELIUM_EFFORT_MODELS,
+}
 DEFAULT_EFFORT = "medium"
 MODEL = EFFORT_MODELS[DEFAULT_EFFORT]
 TIMEOUT_SECONDS = 900
 
 
-def model_for(effort: str = DEFAULT_EFFORT) -> str:
+def model_for(effort: str = DEFAULT_EFFORT, *, family: str = "neon") -> str:
+    family_key = family.strip().lower()
+    table = MODEL_FAMILIES.get(family_key)
+    if table is None:
+        raise ValueError(f"Unsupported agy model family: {family}")
     key = effort.strip().lower()
-    if key not in EFFORT_MODELS:
+    if key not in table:
         raise ValueError(f"Unsupported agy effort level: {effort}")
-    return EFFORT_MODELS[key]
+    return table[key]
 
 
 def write_json(path: Path, value: Any) -> None:
@@ -254,16 +268,23 @@ def _build_workspace_files(tmpdir: Path, context: dict[str, Any]) -> list[str]:
 
 def _build_prompt(prompt: str, files: list[str], *, search: bool) -> str:
     file_list = ", ".join(files)
-    tool_rule = (
-        "You may read the workspace files and use web search to verify primary sources."
-        if search
-        else "Read only the workspace files. Do not use web search, shell commands, or subagents."
-    )
+    if search:
+        tool_rule = (
+            "Read all listed workspace files in parallel first, and use web search "
+            "to verify primary sources. Never create, edit, or delete files. "
+            "Return only the schema-conforming JSON object."
+        )
+    else:
+        tool_rule = (
+            "Read all listed workspace files in parallel in a single turn, then "
+            "immediately return only the schema-conforming JSON object in the next "
+            "turn. Do not use web search, shell commands, or subagents. "
+            "Never create, edit, or delete files."
+        )
     return (
         f"{prompt.strip()}\n\n"
         f"Workspace files in the current directory: {file_list}.\n"
-        f"{tool_rule} Never create, edit, or delete files. "
-        "Return only the schema-conforming JSON object."
+        f"{tool_rule}"
     )
 
 

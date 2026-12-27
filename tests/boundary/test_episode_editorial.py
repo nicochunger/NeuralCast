@@ -387,10 +387,15 @@ def test_five_jobs_have_direct_handoffs_and_stop_before_audio(episode, monkeypat
     assert set(by_name) == {"research", "write", "editorial_review", "edit", "fact_check"}
     assert len(calls) == 5
     assert by_name["research"]["effort"] == "medium" and by_name["research"]["search"]
+    assert by_name["research"]["model"] == "gemini-helium-medium"
     assert by_name["write"]["effort"] == "medium" and not by_name["write"]["search"]
-    assert by_name["editorial_review"]["effort"] == "medium"
+    assert by_name["write"]["model"] == "gemini-4-neon-medium"
+    assert by_name["editorial_review"]["effort"] == "low"
+    assert by_name["editorial_review"]["model"] == "gemini-helium-low"
     assert by_name["edit"]["effort"] == "medium"
+    assert by_name["edit"]["model"] == "gemini-4-neon-medium"
     assert by_name["fact_check"]["effort"] == "low"
+    assert by_name["fact_check"]["model"] == "gemini-helium-low"
     assert all("subagent_count" not in call for call in calls)
     assert by_name["editorial_review"]["context"]["source_plan"] == outputs["write"]["plan"]
     findings = by_name["edit"]["context"]["findings"]
